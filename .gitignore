@@ -1,0 +1,17 @@
+build/
+__pycache__/
+*.pyc
+*.o
+*.exe
+# du lieu thu nhanh khong dung de bao cao
+results/*smoke*
+results/*check*
+
+# LaTeX tam
+slides/*.aux
+slides/*.log
+slides/*.nav
+slides/*.out
+slides/*.snm
+slides/*.toc
+slides/*.vrb
