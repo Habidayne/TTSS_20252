@@ -1,0 +1,23 @@
+{
+  "timestamp": "2026-12-13T13:41:39",
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.13.3",
+  "cpu_count_logical": 12,
+  "compiler": "g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r8) 13.2.0",
+  "flags": "-O2 -std=c++17 -fopenmp -ffp-contract=off",
+  "env_OMP": {},
+  "openmp_macro": "201511",
+  "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
+  "cores_physical": "8",
+  "ram_gb": "15.7",
+  "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU; Intel(R) UHD Graphics",
+  "power_plan": "Power Scheme GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c  (High performance)",
+  "git_commit": "",
+  "preset": "k1",
+  "reps": 5,
+  "OMP_PROC_BIND_used": null,
+  "cooldown_s": 0.0,
+  "affinity_policy": "auto",
+  "high_priority": true,
+  "shuffle_seed": null
+}

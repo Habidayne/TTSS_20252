@@ -1,0 +1,35 @@
+Moi truong: 12th Gen Intel(R) Core(TM) i5-12450H | g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r8) 13.2.0 | -O2 -std=c++17 -fopenmp -ffp-contract=off
+== integrate -> raw_integrate_pinned2.csv
+  [integrate] 20/546 cau hinh, 102s
+  [integrate] 40/546 cau hinh, 126s
+  [integrate] 60/546 cau hinh, 127s
+  [integrate] 80/546 cau hinh, 127s
+  [integrate] 100/546 cau hinh, 127s
+  [integrate] 120/546 cau hinh, 129s
+  [integrate] 140/546 cau hinh, 132s
+  [integrate] 160/546 cau hinh, 132s
+  [integrate] 180/546 cau hinh, 132s
+  [integrate] 200/546 cau hinh, 133s
+  [integrate] 220/546 cau hinh, 144s
+  [integrate] 240/546 cau hinh, 248s
+  [integrate] 260/546 cau hinh, 248s
+  [integrate] 280/546 cau hinh, 249s
+  [integrate] 300/546 cau hinh, 435s
+  [integrate] 320/546 cau hinh, 474s
+  [integrate] 340/546 cau hinh, 478s
+  [integrate] 360/546 cau hinh, 479s
+  [integrate] 380/546 cau hinh, 479s
+  [integrate] 400/546 cau hinh, 480s
+  [integrate] 420/546 cau hinh, 484s
+  [integrate] 440/546 cau hinh, 484s
+  [integrate] 460/546 cau hinh, 484s
+  [integrate] 480/546 cau hinh, 485s
+  [integrate] 500/546 cau hinh, 486s
+  [integrate] 520/546 cau hinh, 487s
+  [integrate] 540/546 cau hinh, 488s
+  [integrate] 546/546 cau hinh, 488s
+== dot -> raw_dot_pinned2.csv
+  [dot] 20/60 cau hinh, 1s
+  [dot] 40/60 cau hinh, 10s
+  [dot] 60/60 cau hinh, 25s
+Xong. Chay: python scripts/analyze.py --tag pinned2
