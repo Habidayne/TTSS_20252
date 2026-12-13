@@ -1,0 +1,106 @@
+# Tích phân thích nghi 1D song song với OpenMP (Chủ đề 2 – MI4364)
+
+Đồ án môn Tính toán song song (nhóm 28). Gồm:
+
+- **Bài riêng (Chủ đề 2):** tích phân bằng hình thang / Simpson trên miền một chiều, có chia nhỏ thích nghi
+  theo sai số cục bộ; so sánh phân hoạch đều và thích nghi; 4 hàm thử với đặc tính khác nhau.
+- **Bài chung (A1):** tích vô hướng hai vector, so sánh các cách cập nhật biến tổng.
+
+Thiết kế theo quy trình PCAM (xem [docs/PCAM.md](docs/PCAM.md)). Chi tiết việc còn lại của nhóm:
+[docs/TODO_nhom.md](docs/TODO_nhom.md).
+
+## Yêu cầu
+
+- Trình biên dịch C++17 có OpenMP (đã thử với MinGW-w64 GCC 13.2 trên Windows; GCC trên Linux/WSL cũng được).
+- `make` (Windows: `mingw32-make`), Python 3 với `numpy`, `pandas`, `matplotlib`.
+
+## Build và kiểm thử
+
+```bash
+mingw32-make          # hoặc: make       -> build/integrate, build/dot, build/test_all
+mingw32-make test     # chạy bộ kiểm thử (khoảng 25-30 giây)
+```
+
+Bộ kiểm thử (`tests/test_all.cpp`) kiểm tra: kết quả so với nghiệm giải tích; mọi bản song song (chia đều,
+chia trước, worklist, task) cho **cùng cây chia đoạn và cùng số lần gọi hàm** với bản tuần tự; tích vô hướng
+đúng ở mọi chế độ đồng bộ; với 1, 2, 3, 4, 7, 12 luồng.
+
+## Chạy thí nghiệm
+
+```bash
+python scripts/run_experiments.py --preset smoke   # kiểm tra nhanh (vài giây), KHÔNG dùng để báo cáo
+python scripts/run_experiments.py --preset full    # chiến dịch đầy đủ (ước lượng 20-40 phút)
+python scripts/analyze.py --tag full               # tạo bảng tổng hợp và biểu đồ
+```
+
+Kết quả nằm trong `results/`:
+
+| Tệp | Nội dung |
+|---|---|
+| `raw_integrate_<tag>.csv`, `raw_dot_<tag>.csv` | mỗi dòng là một lần đo |
+| `env_<tag>.json` | môi trường: CPU, số lõi, RAM, OS, compiler, cờ, kế hoạch nguồn |
+| `summary_*_<tag>.csv` | median, min, max, Q1, Q3, IQR, độ lệch chuẩn, speedup, efficiency |
+| `figures_<tag>/*.png` | biểu đồ (speedup, efficiency, mất cân bằng tải, nghiên cứu K/cutoff, sai số theo chi phí) |
+
+Cấu hình `full`: 4 hàm × 3 quy mô chia đều (N = 10⁶, 10⁷, 10⁸) và 3 dung sai (10⁻⁶, 10⁻⁹, 10⁻¹²), số luồng
+1, 2, 4, 6, 8, 12, **mỗi cấu hình chạy 5 lần** (sau 1 lần chạy khởi động không tính), cùng các nghiên cứu về lịch
+(`schedule`), độ mịn phân hoạch trước `K`, ngưỡng `cutoff` của task, và sai số theo số lần gọi hàm. Bài chung chạy
+ở 3 kích thước 10⁶, 10⁷, 10⁸ phần tử.
+
+Khuyến nghị khi đo trên laptop: cắm sạc, chế độ hiệu năng cao, đóng ứng dụng nền, không dùng máy lúc đang chạy;
+CPU i5-12450H có lõi P và lõi E không đồng nhất nên cần nêu rõ khi phân tích kết quả từ 8 luồng trở lên.
+Có thể thử `--bind close` (đặt `OMP_PROC_BIND`) và ghi rõ trong báo cáo.
+
+### Chạy từng chương trình
+
+```bash
+build/integrate --method adapt_worklist --func f3 --tol 1e-9 --k 1024 --threads 8 --reps 5 --header
+build/integrate --method simpson_omp --func f1 --n 1e7 --threads 4 --sched dynamic --chunk 10000
+build/dot --mode omp_reduction --n 1e8 --threads 8 --reps 5 --header
+```
+
+Phương pháp (`--method`): `trap_seq`, `simpson_seq`, `trap_omp`, `simpson_omp`, `adapt_seq`, `adapt_presplit`
+(cách A), `adapt_task` (cách B), `adapt_worklist` (cách C). Chế độ tích vô hướng (`--mode`): `seq`,
+`omp_reduction`, `omp_atomic`, `omp_critical`, `omp_local_critical`, `omp_racy` (cố ý có race condition để minh
+hoạ, không dùng đo hiệu năng).
+
+## Cấu trúc
+
+```
+src/common/   hàm thử + nghiệm đúng (funcs.hpp), lõi Simpson thích nghi (adaptive.hpp), đo thời gian
+src/seq/      bản tuần tự: hình thang, Simpson, Simpson thích nghi
+src/omp/      bản OpenMP: chia đều, thích nghi A (chia trước), B (task), C (worklist + prefix sum)
+src/dot/      bài chung: tích vô hướng
+src/main_*.cpp  chương trình đo, in CSV
+tests/        kiểm thử tự động
+scripts/      env_info.py, run_experiments.py, analyze.py
+docs/         PCAM, việc còn lại của nhóm
+results/ report/ slides/ data/   kết quả đo, báo cáo, slide, dữ liệu mẫu (data/ chưa cần: dữ liệu sinh trong mã)
+AI_USAGE.md  CONTRIBUTIONS.md
+```
+
+## Các hàm thử
+
+| Hàm | Đoạn | Đặc tính | Nghiệm đúng |
+|---|---|---|---|
+| f1 = x²e⁻ˣ | [0, 10] | trơn | 2 − 122e⁻¹⁰ |
+| f2 = 1/(10⁻⁴ + (x−0,3)²) | [0, 1] | đỉnh nhọn (rộng ~0,01) | 100·(arctan 70 + arctan 30) |
+| f3 = sin(1/x)/x² | [0,01; 1] | dao động mạnh gần 0,01 | cos 1 − cos 100 |
+| f4 = √x | [0, 1] | đạo hàm kỳ dị ở đầu mút | 2/3 |
+
+## Cách đọc speedup
+
+Speedup = (thời gian median của bản tuần tự **cùng khối lượng việc**) / (median của bản song song):
+
+- chia đều: so với `simpson_seq` cùng N;
+- `adapt_presplit`, `adapt_worklist`: so với `adapt_seq` cùng `K` và `tol` (hai bên chia đoạn giống hệt nhau);
+- `adapt_task`: so với `adapt_seq` với `K = 1` (cây chia đoạn bắt đầu từ cả đoạn [a, b]).
+
+Thời gian được tách thành `t_init` (cấp phát, tạo danh sách ban đầu) và `t_compute`; tích vô hướng tính
+`t_init` riêng (cấp phát, khởi tạo, first-touch) và `t_compute` là phần tính tổng.
+
+## Nguồn và giấy phép
+
+Không dùng mã ngoài. Công thức Simpson, Simpson thích nghi (ngoại suy Richardson `|S₂ − S₁| / 15`) và
+các toán tử OpenMP là kiến thức giáo trình; slide và tài liệu của môn học được dùng làm tham khảo.
+Công khai việc dùng AI: xem [AI_USAGE.md](AI_USAGE.md). Đóng góp từng thành viên: [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
