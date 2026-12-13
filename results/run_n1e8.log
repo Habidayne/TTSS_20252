@@ -1,0 +1,5 @@
+Moi truong: 12th Gen Intel(R) Core(TM) i5-12450H | g++ (MinGW-W64 x86_64-ucrt-posix-seh, built by Brecht Sanders, r8) 13.2.0 | -O2 -std=c++17 -fopenmp -ffp-contract=off
+== integrate -> raw_integrate_n1e8.csv
+  [integrate] 20/32 cau hinh, 693s
+  [integrate] 32/32 cau hinh, 1008s
+Xong. Chay: python scripts/analyze.py --tag n1e8
