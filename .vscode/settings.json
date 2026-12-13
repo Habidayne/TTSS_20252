@@ -1,0 +1,10 @@
+{
+  // Nut Run (Code Runner) chi bien dich 1 file .cpp nen thieu cac file khac -> loi "undefined reference".
+  // Cac file trong tests/ va src/main_*.cpp duoc chuyen sang chay qua Makefile.
+  "code-runner.saveFileBeforeRun": true,
+  "code-runner.runInTerminal": true,
+  "code-runner.executorMapByGlob": {
+    "**/tests/*.cpp": "mingw32-make -C \"$workspaceRoot\" test",
+    "**/src/main_*.cpp": "mingw32-make -C \"$workspaceRoot\" all"
+  }
+}
