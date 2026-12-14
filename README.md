@@ -64,6 +64,25 @@ Phương pháp (`--method`): `trap_seq`, `simpson_seq`, `trap_omp`, `simpson_omp
 `omp_reduction`, `omp_atomic`, `omp_critical`, `omp_local_critical`, `omp_racy` (cố ý có race condition để minh
 hoạ, không dùng đo hiệu năng).
 
+## Bản GPU (CUDA, tùy chọn)
+
+Cần CUDA Toolkit 12.x và Visual Studio Build Tools 2022 (C++ x64); đã thử với CUDA 12.8, RTX 4050 Laptop (sm_89).
+
+```bat
+scripts\build_cuda.bat test                 :: biên dịch + kiểm thử GPU (189 phép kiểm tra)
+python scripts/run_cuda.py --tag cuda       :: đo (~30 giây), ghi results/raw_*_cuda.csv
+python scripts/analyze_cuda.py --tag cuda   :: tổng hợp, so với tuần tự (MSVC) và OpenMP (pinned2, k1)
+```
+
+- `build/integrate_cuda.exe --method simpson_cuda|adapt_cuda|simpson_seq|adapt_seq ... [--block B]`:
+  Simpson đều (mỗi luồng nhiều nút, rút gọn trong khối) và Simpson thích nghi theo mức (giống cách C,
+  prefix sum bằng CUB). Cùng định dạng CSV với `build/integrate` (cột `threads` = số luồng mỗi khối).
+- `build/dot_cuda.exe --mode seq|cuda_reduce|cuda_block_atomic|cuda_atomic ...`: thêm cột `t_copy_s`
+  (thời gian chép dữ liệu sang GPU), tách khỏi `t_compute_s` (kernel + đọc kết quả).
+- Lưu ý khi so sánh: `exp`/`sin` của MinGW chậm hơn MSVC 4–8 lần, nên với f1, f3 so GPU với bản tuần tự
+  MSVC đo cùng lần (`t_seq_msvc` trong `results/compare_cuda_cuda.csv`). `exp`/`sin` trên GPU khác CPU 1 ulp
+  ở một phần nhỏ số điểm, nên cây chia đoạn của f1, f3 có thể lệch rất ít (≤ 0,1% số lần gọi hàm); f2, f4 trùng tuyệt đối.
+
 ## Cấu trúc
 
 ```
@@ -71,9 +90,10 @@ src/common/   hàm thử + nghiệm đúng (funcs.hpp), lõi Simpson thích nghi
 src/seq/      bản tuần tự: hình thang, Simpson, Simpson thích nghi
 src/omp/      bản OpenMP: chia đều, thích nghi A (chia trước), B (task), C (worklist + prefix sum)
 src/dot/      bài chung: tích vô hướng
-src/main_*.cpp  chương trình đo, in CSV
+src/cuda/     bản GPU (CUDA): Simpson đều, Simpson thích nghi theo mức, tích vô hướng
+src/main_*.cpp, src/main_*_cuda.cu  chương trình đo, in CSV
 tests/        kiểm thử tự động
-scripts/      env_info.py, run_experiments.py, analyze.py
+scripts/      env_info.py, run_experiments.py, analyze.py, build_cuda.bat, run_cuda.py, analyze_cuda.py
 docs/         PCAM, việc còn lại của nhóm
 results/ report/ slides/ data/   kết quả đo, báo cáo, slide, dữ liệu mẫu (data/ chưa cần: dữ liệu sinh trong mã)
 AI_USAGE.md  CONTRIBUTIONS.md

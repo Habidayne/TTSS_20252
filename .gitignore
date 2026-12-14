@@ -15,3 +15,6 @@ slides/*.out
 slides/*.snm
 slides/*.toc
 slides/*.vrb
+build/*.lib
+build/*.exp
+slides/*.synctex.gz
