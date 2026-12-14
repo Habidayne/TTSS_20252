@@ -1,16 +1,23 @@
-\documentclass[t,aspectratio=169,notheorems,navigation]{beamer}
+\documentclass[t,aspectratio=169,notheorems,navigation,table]{beamer}
 \usepackage[utf8]{vietnam}
 \usepackage{booktabs}
 \usepackage{amsmath,amssymb}
-\usepackage{mathtools,array}
 \usepackage{lmodern}
-\usepackage{multicol}
 \usepackage{graphicx}
+
+% --- Cau hinh le thoang theo mau Slide_HUST ---
+\def\slideContentLeftMargin{0.8cm}
+\def\slideContentRightMargin{1.0cm}
+
 \usepackage[blue,169]{beamerthemeHUST}
 \usepackage{tikz}
 \usetikzlibrary{arrows.meta,positioning}
+\usepackage{listings}
+\usepackage[noend]{algpseudocode}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
 
-% ---------------- Thông tin chung ----------------
+% ---------------- Thong tin chung ----------------
 \newcommand{\CourseCode}{MI4364}
 \newcommand{\CourseName}{Tính toán song song}
 \newcommand{\GroupNumber}{28}
@@ -18,16 +25,46 @@
 \newcommand{\HustGroupName}{Nhóm \GroupNumber}
 \newcommand{\MemberOne}{Bùi Trần Hà Bình}
 \newcommand{\MemberTwo}{Nguyễn Hải Đăng}
-\newcommand{\TODO}[1]{\textcolor{red}{[#1]}}   % chỗ nhóm cần điền/kiểm tra
+\newcommand{\TODO}[1]{\textcolor{red}{[#1]}}   % cho nhom can dien/kiem tra
 
 \setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{bibliography item}{\insertbiblabel}
 \useStyleLogoOnly
+\useThinBar
 
 \def\hustTitleTopSpacing{0.1cm}
 \def\hustBackgroundShift{0.1cm}
 
-\title{TÍNH TÍCH PHÂN THÍCH NGHI TRÊN MIỀN MỘT CHIỀU BẰNG OPENMP}
-\subtitle{\CourseCode{} --- \CourseName{}: Đồ án nhóm, chủ đề 2}
+% ---------------- Cau hinh ma nguon ----------------
+\definecolor{codebg}{RGB}{246,248,250}
+\definecolor{codekw}{RGB}{0,90,140}
+\definecolor{codecmt}{RGB}{95,110,125}
+\definecolor{codestr}{RGB}{163,21,21}
+
+\lstdefinestyle{ompcpp}{
+	language=C++,
+	basicstyle=\ttfamily\scriptsize,
+	backgroundcolor=\color{codebg},
+	keywordstyle=\color{codekw}\bfseries,
+	commentstyle=\color{codecmt}\itshape,
+	stringstyle=\color{codestr},
+	morekeywords={omp,parallel,for,reduction,schedule,runtime,num_threads,task,taskwait,single,shared,firstprivate,barrier,critical,atomic},
+	frame=single,
+	rulecolor=\color{hustprimary!35},
+	framerule=0.5pt,
+	framesep=4pt,
+	xleftmargin=4pt,
+	xrightmargin=4pt,
+	breaklines=true,
+	showstringspaces=false,
+	tabsize=2,
+	aboveskip=2pt,
+	belowskip=2pt
+}
+\lstset{style=ompcpp}
+
+\title{TÍNH TÍCH PHÂN \\ THÍCH NGHI TRÊN MIỀN 1-D}
+\subtitle{\CourseCode{} --- \CourseName{}}
 \author{\MemberOne{} --- \MemberTwo{}}
 \institute{Khoa Toán - Tin, Đại học Bách khoa Hà Nội}
 \date{\PresentationDate}
@@ -48,15 +85,6 @@
 \setbeamertemplate{frametitle}{}
 \setbeamertemplate{frametitle continuation}{}
 
-\AtBeginSection[]
-{
-	\begingroup
-	\begin{frame}{Mục lục}
-		\tableofcontents[currentsection]
-	\end{frame}
-	\endgroup
-}
-
 \begin{document}
 \hustintropage{}
 \husttitlepage
@@ -65,649 +93,1187 @@
 \showPageNumber
 
 % =====================================================================
-\section[1 Bài toán]{Bài toán và mục tiêu}
+\section[1 Mở đầu]{Đặt vấn đề và môi trường đo}
 
-\begin{frame}{Thành viên và phân công}
-	\small
-	\begin{tabular}{llp{7.2cm}}
-		\toprule
-		Thành viên & MSSV & Phụ trách (dự kiến) \\
-		\midrule
-		\textbf{Bùi Trần Hà Bình} & 20237304 & \TODO{ví dụ: bản tuần tự, hàm thử, kiểm thử, bài chung A1} \\
-		\textbf{Nguyễn Hải Đăng} & 202418863 & \TODO{ví dụ: OpenMP phân hoạch đều, script đo và vẽ biểu đồ} \\
-		\midrule
-		Cả hai & & cách A/B/C thích nghi, phân tích kết quả, báo cáo, slide \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.6em}
-	\begin{itemize}\setlength\itemsep{4pt}
-		\item Đề đăng ký: \textbf{Chủ đề 2 --- Tính tích phân có thích nghi trên miền một chiều} (nhóm 28, báo cáo tuần 16, 14/12/2026).
-		\item Kho Git: \TODO{đường dẫn}; mỗi người commit bằng tài khoản riêng.
-		\item AI hỗ trợ: khai báo trong \texttt{AI\_USAGE.md} (mã khởi tạo do AI sinh; nhóm đã đọc và kiểm chứng \TODO{điền}).
-	\end{itemize}
+\begin{frame}{Nội dung}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.48\textwidth}
+			\begin{enumerate}\setlength\itemsep{10pt}
+				\item \textbf{Đặt vấn đề \& môi trường đo}\\
+				{\small Bài toán, mục tiêu và kiểm soát CPU lai P/E-core.}
+				\item \textbf{Bài chung A1: Tích vô hướng}\\
+				{\small Thiết kế PCAM, đồng bộ hóa và giới hạn băng thông.}
+				\item \textbf{Thuật toán tích phân thích nghi}\\
+				{\small Quy tắc Simpson, nguyên lý Runge và 4 hàm thử.}
+			\end{enumerate}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{enumerate}\setcounter{enumi}{3}\setlength\itemsep{10pt}
+				\item \textbf{Thiết kế \& cài đặt OpenMP (A2)}\\
+				{\small Mô hình PCAM, ba cách A/B/C và kiểm thử 696 ca.}
+				\item \textbf{Thực nghiệm tích phân thích nghi}\\
+				{\small Chia đều vs thích nghi, đánh giá tải lệch và A/B/C.}
+				\item \textbf{Tổng kết \& phụ lục}\\
+				{\small Giới hạn tăng tốc, khuyến nghị và tài liệu tham khảo.}
+			\end{enumerate}
+		\end{column}
+	\end{columns}
 \end{frame}
 
-\begin{frame}{Bài toán}
-	\begin{block}{Bài riêng (chủ đề 2): tích phân thích nghi 1-D}
-		Tính $I=\int_a^b f(x)\,dx$ bằng hình thang / Simpson, \textbf{chia nhỏ thích nghi} theo sai số cục bộ;
-		so sánh \textbf{phân hoạch đều} với \textbf{thích nghi} trên $\ge 3$ hàm, trong đó có hàm biến thiên mạnh.
-	\end{block}
-	\begin{block}{Bài chung (A1): tích vô hướng hai vector}
-		$s=\sum_{i=1}^{N} a_i b_i$ --- so sánh các cách cập nhật tổng song song (\texttt{reduction}, \texttt{atomic}, \texttt{critical}).
-	\end{block}
-	\vspace{0.3em}
-	Yêu cầu chung: thiết kế theo PCAM; có bản tuần tự và song song; đo speedup, efficiency với $\ge 3$ kích thước, mỗi cấu hình $\ge 5$ lần.
+\begin{frame}[c]{Thành viên \& phân công}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.25}
+		\begin{tabular}{|l|l|p{7.5cm}|}
+			\hline
+			\rowcolor{hustprimary!20}
+			\textbf{Thành viên} & \textbf{MSSV} & \textbf{Phụ trách} \\
+			\hline
+			\textbf{Bùi Trần Hà Bình} & 20237304 & \TODO{ví dụ: bản tuần tự, hàm thử, kiểm thử, bài chung A1} \\
+			\hline
+			\rowcolor{hustprimary!10}
+			\textbf{Nguyễn Hải Đăng} & 202418863 & \TODO{ví dụ: OpenMP phân hoạch đều, script đo và vẽ biểu đồ} \\
+			\hline
+			\textbf{Cả hai} & --- & Cách A/B/C thích nghi, phân tích kết quả, báo cáo, slide \\
+			\hline
+		\end{tabular}
+	\end{table}
 \end{frame}
 
-\begin{frame}{Mục tiêu và câu hỏi nghiên cứu}
-	\begin{enumerate}\setlength\itemsep{6pt}
-		\item Bản song song có \textbf{đúng} không? (khớp nghiệm giải tích và khớp bản tuần tự)
-		\item Thích nghi tiết kiệm bao nhiêu so với chia đều ở cùng sai số?
-		\item Với phân hoạch đều, speedup và efficiency tăng thế nào theo số luồng?
-		\item Với hàm \textbf{không đều} (đỉnh nhọn, dao động), \textbf{cách chia việc nào} (A, B, C) tốt nhất?
-		\item Đâu là giới hạn: Amdahl, băng thông bộ nhớ, phần cứng lai (P-core/E-core)?
-		\item Cách đo nào cho số liệu \textbf{đáng tin}?
+\begin{frame}[c]{Đặt vấn đề}
+	Báo cáo gồm bài toán chung và bài toán riêng theo chủ đề đăng ký:
+
+	\vspace{0.25cm}
+	\begin{block}{Bài chung (A1): Tích vô hướng hai vector}
+		Tính $s=\sum_{i=1}^{N} a_i b_i$ --- đánh giá các cơ chế cập nhật tổng song song (\texttt{reduction}, \texttt{local\_critical}, \texttt{atomic}, \texttt{critical}).
+	\end{block}
+
+	\vspace{0.15cm}
+	\begin{block}{Bài riêng (Chủ đề 2): Tích phân thích nghi trên miền một chiều}
+		Tính $I=\int_a^b f(x)\,dx$ bằng quy tắc hình thang / Simpson, có cơ chế \textbf{chia nhỏ thích nghi} theo sai số cục bộ; so sánh giữa \textbf{phân hoạch đều} và \textbf{thích nghi} trên $\ge 3$ hàm (gồm hàm biến thiên mạnh).
+	\end{block}
+
+	\vspace{0.2cm}
+	$\Rightarrow$ Yêu cầu chung: thiết kế theo PCAM, đối chiếu bản tuần tự/song song, đo \emph{speedup} và \emph{efficiency} trên tối thiểu 3 mẫu kích thước, mỗi cấu hình $\ge 5$ lần.
+\end{frame}
+
+\begin{frame}{Mục tiêu}
+	Bốn câu hỏi trọng tâm dẫn dắt toàn bộ quá trình thiết kế và thực nghiệm:
+
+	\vspace{0.3cm}
+	\begin{enumerate}\setlength\itemsep{8pt}
+		\item \textbf{Tính đúng đắn:} Bản song song có khớp nghiệm giải tích và khớp cây chia đoạn của bản tuần tự không?
+		\item \textbf{Hiệu quả thích nghi:} Chia thích nghi tiết kiệm bao nhiêu phép tính so với chia đều ở cùng sai số thật?
+		\item \textbf{Chiến lược chia việc:} Với hàm biến thiên mạnh (đỉnh nhọn, dao động), cách nào (A, B hay C) cân bằng tải và chạy nhanh nhất?
+		\item \textbf{Giới hạn phần cứng:} Đâu là nút cổ chai (Amdahl, băng thông RAM, CPU lai P-core/E-core) và cách đo nào cho số liệu đáng tin?
 	\end{enumerate}
 \end{frame}
 
-% =====================================================================
-\section[2 Thuật toán]{Cơ sở thuật toán}
-
-\begin{frame}{Simpson và ước lượng sai số}
-	\begin{columns}[t]
-		\begin{column}{0.52\textwidth}
-			Trên một đoạn $[a,b]$ với trung điểm $m$:
-			\[ S(a,b)=\frac{b-a}{6}\bigl[f(a)+4f(m)+f(b)\bigr] \]
-			\begin{itemize}
-				\item $S_1=S(a,b)$ (cả đoạn)
-				\item $S_2=S(a,m)+S(m,b)$ (hai nửa)
-				\item $\Delta=S_2-S_1$
-			\end{itemize}
+\begin{frame}{Môi trường đo}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Cấu hình phần cứng \& phần mềm}
+				\begin{itemize}\setlength\itemsep{5pt}
+					\item CPU: Intel Core i5-12450H (4 P-core $\times$ 2 HT + 4 E-core = 12 luồng logic).
+					\item RAM: \textbf{15,7 GB}; OS: Windows 11; Trình biên dịch: GCC 13.2 (MinGW).
+					\item Điều kiện: cắm sạc, High Performance, \TODO{quạt tối đa}.
+					\item Ghim luồng: $\le 8$ luồng vào CPU logic 0--7 (P-core), nâng độ ưu tiên tiến trình.
+				\end{itemize}
+			\end{block}
 		\end{column}
-		\begin{column}{0.44\textwidth}
-			\begin{exampleblock}{Tiêu chuẩn dừng (Richardson)}
-				Sai số của $S_2\approx\Delta/15$.\\[2pt]
-				Nếu $|\Delta|\le 15\,\mathrm{tol}$: nhận $S_2+\Delta/15$.\\
-				Ngược lại: chia đôi, mỗi nửa dùng $\mathrm{tol}/2$.
-			\end{exampleblock}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Phương pháp đo \cite{VuTTSS}}
+				\begin{itemize}\setlength\itemsep{4pt}
+					\item Số luồng: $p \in \{1, 2, 4, 6, 8, 12\}$; 5 lần (+1 warmup), báo cáo median, min--max, IQR.
+					\item Quy mô: $N \in \{10^6, 10^7, 10^8\}$; thích nghi $\mathrm{tol} \in \{10^{-6}, 10^{-9}, 10^{-12}\}$.
+					\item Độ tăng tốc và hiệu suất:
+					\[ S_p(n) = \frac{T_s(n)}{T_p(n)}, \qquad E_p(n) = \frac{S_p(n)}{p} \]
+				\end{itemize}
+			\end{block}
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Thuật toán thích nghi: điều kiện dừng và tính chất}
-	\begin{itemize}\setlength\itemsep{6pt}
-		\item Ba điều kiện dừng một đoạn: (1) $|\Delta|\le 15\,\mathrm{tol}$; (2) đạt độ sâu tối đa \texttt{maxdepth}; (3) đoạn quá hẹp ($m$ trùng đầu mút).
-		\item Dung sai giảm một nửa mỗi mức $\Rightarrow$ tổng sai số $\le \mathrm{tol}$ (hai nửa mỗi nửa $\le \mathrm{tol}/2$).
-		\item Mỗi lần chia chỉ tốn \textbf{2 lần gọi hàm mới} ($f(l_m)$, $f(r_m)$): các giá trị $f(a),f(m),f(b)$ được tái sử dụng.
-		\item Cây chia đoạn do \textbf{hàm quyết định}, không phụ thuộc số luồng $\Rightarrow$ bản song song phải cho \textbf{cùng số lần gọi hàm} với bản tuần tự (dùng làm tiêu chí kiểm thử).
-		\item Khối lượng việc \textbf{không đều} giữa các vùng $\Rightarrow$ khó cân bằng tải: thách thức song song chính.
-	\end{itemize}
-\end{frame}
+\begin{frame}{Cấu trúc CPU lai P/E-core}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.51\textwidth}
+			\textbf{Vì sao phải ghim luồng khi đo?}
+			\vspace{0.2cm}
+			\begin{itemize}\setlength\itemsep{6pt}
+				\item \textbf{Chưa ghim:} hệ điều hành có thể đẩy bài chạy 1 luồng sang nhân tiết kiệm điện (yếu hơn $\approx 3$ lần), làm thời gian vọt lên \textbf{11,4--12,7 s}.
+				\item \textbf{Đã ghim vào nhân khỏe} ($\le 8$ luồng) và nâng ưu tiên: cùng bài toán đó chạy ổn định chỉ còn \textbf{4,19--4,33 s}; ở 12 luồng, độ phân tán giảm còn \textbf{1,1\%} trên các bài chạy lâu ($\ge 10$ ms; 6,3\% nếu tính cả bài siêu ngắn).
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\centering
+			\begin{tikzpicture}[baseline=(current bounding box.north), scale=0.78, transform shape,
+				zone/.style={draw=hustprimary, rounded corners=3pt, minimum width=5.4cm, minimum height=1.18cm, align=left, font=\scriptsize, inner sep=5pt}]
+				\node[zone, fill=green!10] (z1) at (0,2.7) {\textbf{1--4 luồng (4 nhân khỏe riêng biệt)}\\Mỗi luồng 1 nhân $\Rightarrow$ tăng tốc gần tuyến tính};
+				\node[zone, fill=hustprimary!10] (z2) at (0,1.2) {\textbf{5--8 luồng (siêu phân luồng trên nhân khỏe)}\\Dùng chung nhân $\Rightarrow$ mỗi luồng thêm $\approx$ 20--30\%};
+				\node[zone, fill=orange!12] (z3) at (0,-0.3) {\textbf{9--12 luồng (thêm 4 nhân tiết kiệm điện)}\\Chậm hơn $\approx 3\times$, chia sẻ hệ thống $\Rightarrow$ dễ nghẽn đuôi};
+				\draw[->, thick, hustprimary] (z1.south) -- (z2.north);
+				\draw[->, thick, orange!80!black] (z2.south) -- (z3.north);
+			\end{tikzpicture}
 
-\begin{frame}{Bốn hàm thử và nghiệm giải tích}
-	\small
-	\begin{tabular}{llll}
-		\toprule
-		Hàm & Khoảng & Đặc điểm & Mục đích \\
-		\midrule
-		$f_1=x^2e^{-x}$ & $[0,10]$ & trơn & đối chứng \\
-		$f_2=\dfrac{1}{10^{-4}+(x-0{,}3)^2}$ & $[0,1]$ & đỉnh nhọn & cần chia mịn quanh 0,3 \\
-		$f_3=\dfrac{\sin(1/x)}{x^2}$ & $[0{,}01,1]$ & dao động mạnh & việc dồn về gần 0,01 \\
-		$f_4=\sqrt{x}$ & $[0,1]$ & kỳ dị đạo hàm tại 0 & cần chia mịn ở đầu mút \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.6em}
-
-	Nghiệm đúng: $f_1$: $2-122e^{-10}$; $f_2$: $100(\arctan 70+\arctan 30)$; $f_3$: $\cos 1-\cos 100$; $f_4$: $2/3$
-	$\Rightarrow$ đo được \textbf{sai số thật}.
+			\vspace{0.2cm}
+			\raggedright\small
+			$\Rightarrow$ Nhóm loại bỏ toàn bộ số đo cũ chưa ghim và chỉ dùng dữ liệu đã ghim luồng làm kết quả chính thức.
+		\end{column}
+	\end{columns}
 \end{frame}
 
 % =====================================================================
-\section[3 PCAM]{Thiết kế song song theo PCAM}
+\section[2 Bài chung A1]{Bài chung A1: Tích vô hướng}
 
-\begin{frame}{PCAM áp dụng cho tích phân thích nghi}
-	\small
-	\begin{tabular}{p{2.6cm}p{5.6cm}p{4.6cm}}
-		\toprule
-		Bước & Quyết định & Ghi chú \\
-		\midrule
-		\textbf{P}artitioning & một \emph{đoạn} tích phân (tính $S_1,S_2$) là một việc & việc độc lập, tính toán nặng \\
-		\textbf{C}ommunication & chỉ gộp \emph{tổng} riêng phần và số lần gọi hàm & ít giao tiếp; cách C cần thêm prefix sum \\
-		\textbf{A}gglomeration & gom thành $K$ đoạn lớn (A) hoặc dừng tạo task ở độ sâu cutoff (B) & giảm chi phí tạo/điều phối \\
-		\textbf{M}apping & \texttt{schedule} static/dynamic (A), bộ lập lịch task (B), \texttt{parallel for} theo mức (C) & liên quan cân bằng tải \\
-		\bottomrule
-	\end{tabular}
+\begin{frame}{A1: Thuật toán tuần tự}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Mã giả}
+				\small
+				\begin{algorithmic}[1]
+					\Require Hai vector $a, b \in \mathbb{R}^N$
+					\Ensure Tích vô hướng $s = \sum_{i=0}^{N-1} a_i b_i$
+					\State $s \gets 0$
+					\For{$i = 0$ \textbf{to} $N - 1$}
+						\State $s \gets s + a_i \cdot b_i$
+					\EndFor
+					\State \Return $s$
+				\end{algorithmic}
+			\end{block}
+			\small \textbf{Độ phức tạp:} $O(N)$ ($N$ phép nhân + $N$ phép cộng).
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\textbf{Phân tích khả năng song song hóa} \cite{VuTTSS}
+			\begin{itemize}\setlength\itemsep{4pt}
+				\item \textbf{Phần tốn thời gian nhất:} toàn bộ vòng lặp \textbf{for}.
+				\item \textbf{Phụ thuộc dữ liệu:} các tích $a_i b_i$ độc lập nhau; chỉ biến $s$ bị cập nhật liên tục $\Rightarrow$ là phép cộng dồn (có tính kết hợp), song song hóa được.
+				\item \textbf{Tỉ lệ tính / đọc:} mỗi phần tử chỉ làm 2 phép tính nhưng phải đọc 16 byte từ RAM \cite{Hager2011}.
+				\item \textbf{Thời gian tuần tự ($N=10^8$):} $75{,}4\text{ ms}$.
+			\end{itemize}
+		\end{column}
+	\end{columns}
 \end{frame}
 
-\begin{frame}{PCAM cho bài chung A1 (tích vô hướng)}
-	\small
-	\begin{itemize}\setlength\itemsep{6pt}
-		\item \textbf{P}: mỗi tích $a_ib_i$ là một việc nhỏ nhất; các việc hoàn toàn độc lập.
-		\item \textbf{C}: chỉ cần gộp các tổng riêng phần $\Rightarrow$ phép \emph{reduction}.
-		\item \textbf{A}: gom các chỉ số liền kề thành khối cho mỗi luồng (\texttt{schedule(static)}) để duyệt bộ nhớ liên tục.
-		\item \textbf{M}: khối tĩnh, vì mọi phép tính tốn thời gian như nhau.
-		\item Điểm cần so sánh: \emph{cách cập nhật tổng} (\texttt{reduction} / \texttt{atomic} / \texttt{critical} / tổng cục bộ), không phải cách chia việc.
-	\end{itemize}
+\begin{frame}{A1: Thiết kế PCAM}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Thiết kế PCAM \cite{VuTTSS}}
+				\begin{itemize}\setlength\itemsep{5pt}
+					\item \textbf{P}artitioning (Phân chia): mỗi tích $a_i b_i$ là một tác vụ độc lập.
+					\item \textbf{C}ommunication (Giao tiếp): gộp tổng riêng phần ở cuối (\emph{reduction}).
+					\item \textbf{A}gglomeration (Tích tụ): gom dải chỉ số liền kề để giữ tính địa phương.
+					\item \textbf{M}apping (Ánh xạ): \texttt{schedule(static)} vì mọi phần tử tốn chi phí như nhau.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.47\textwidth}
+			\begin{block}{4 chế độ cập nhật tổng \cite{Chandra2000}}
+				\begin{itemize}\setlength\itemsep{5pt}
+					\item \texttt{omp\_reduction}: bản sao riêng, gộp cuối.
+					\item \texttt{omp\_local\_critical}: tổng cục bộ + 1 lần \texttt{critical}.
+					\item \texttt{omp\_atomic}: cộng nguyên tử từng phần tử.
+					\item \texttt{omp\_critical}: khóa \texttt{critical} từng phần tử.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+
+	\vspace{0.15cm}
+	$\Rightarrow$ Các phần tử tốn thời gian tính như nhau, nên hiệu năng chủ yếu phụ thuộc vào \textbf{cách cộng gộp tổng} \cite{Chandra2000} và \textbf{tốc độ đọc dữ liệu từ RAM} \cite{Hager2011}.
 \end{frame}
 
-\begin{frame}{Thách thức: công việc không đều}
-	\begin{columns}[t]
-		\begin{column}{0.5\textwidth}
+\begin{frame}{A1: Số liệu thực nghiệm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.51\textwidth}
+			\textbf{Cách đúng ($N=10^8$, 1,6 GB RAM):}\\
+			{\small Thời gian tuần tự: $75{,}4\text{ ms}$. Độ tăng tốc (speedup):}
+			\vspace{0.08cm}
+
+			\begin{table}
+				\centering
+				\renewcommand{\arraystretch}{1.15}
+				\resizebox{\textwidth}{!}{
+					\begin{tabular}{|l|r|r|r|r|}
+						\hline
+						\rowcolor{hustprimary!20}
+						\textbf{Chế độ} & \textbf{2} & \textbf{4} & \textbf{8} & \textbf{12} \\
+						\hline
+						\texttt{omp\_reduction} & 1{,}48 & 1{,}48 & 1{,}74 & \textbf{1{,}99} \\
+						\hline
+						\rowcolor{hustprimary!10}
+						\texttt{omp\_local\_critical} & 1{,}49 & 1{,}66 & 1{,}88 & 1{,}81 \\
+						\hline
+					\end{tabular}
+				}
+			\end{table}
+
+			\vspace{0.05cm}
+			{\small
+			\begin{itemize}\setlength\itemsep{1.5pt}
+				\item Chọn $N=10^8$ để vượt xa bộ nhớ đệm cache.
+				\item Tối đa chỉ đạt $\approx 2\times$ ($37{,}9\text{ ms}$): mỗi phần tử đọc 16 byte nhưng chỉ làm 2 phép tính nên bị \textbf{nghẽn băng thông RAM} \cite{Hager2011}.
+			\end{itemize}}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\textbf{Cách đồng bộ từng phần tử ($N=10^7$):}\\
+			{\small Thời gian tuần tự: $7{,}3\text{ ms}$. Thời gian chạy (ms):}
+			\vspace{0.08cm}
+
+			\begin{table}
+				\centering
+				\renewcommand{\arraystretch}{1.15}
+				\resizebox{\textwidth}{!}{
+					\begin{tabular}{|l|r|r|r|}
+						\hline
+						\rowcolor{hustprimary!20}
+						\textbf{Chế độ} & \textbf{1 luồng} & \textbf{4 luồng} & \textbf{8 luồng} \\
+						\hline
+						\texttt{omp\_atomic} & 91{,}7 & 247{,}6 & 458{,}9 \\
+						\hline
+						\rowcolor{hustprimary!10}
+						\texttt{omp\_critical} & 114{,}0 & 227{,}9 & 467{,}2 \\
+						\hline
+					\end{tabular}
+				}
+			\end{table}
+
+			\vspace{0.05cm}
+			{\small
+			\begin{itemize}\setlength\itemsep{1.5pt}
+				\item Chỉ đo tới $N=10^7$ vì $N=10^8$ quá chậm.
+				\item Chậm hơn tuần tự \textbf{13--64 lần} và \textbf{càng nhiều luồng càng chậm} do tranh chấp khóa \cite{Chandra2000,Hager2011}.
+			\end{itemize}}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{A1: Biểu đồ hiệu năng}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.48\textwidth}
+			\centering
+			\includegraphics[width=\textwidth, keepaspectratio]{slide_dot_speedup.png}
+
+			\vspace{0.1cm}
+			\raggedright\small
+			\textbf{Biểu đồ 1 ($N=10^8$):} \texttt{reduction} và \texttt{local\_critical} cho hiệu năng tương đương, đi ngang quanh trần $\approx 2\times$ do giới hạn băng thông RAM.
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\centering
+			\includegraphics[width=\textwidth, keepaspectratio]{slide_dot_naive.png}
+
+			\vspace{0.1cm}
+			\raggedright\small
+			\textbf{Biểu đồ 2 ($N=10^7$):} \texttt{atomic} và \texttt{critical} vọt lên gần 500 ms (thang log) vì các luồng xếp hàng chờ cập nhật chung một biến.
+		\end{column}
+	\end{columns}
+\end{frame}
+
+% =====================================================================
+\section[3 Thuật toán A2]{Thuật toán tích phân thích nghi}
+
+\begin{frame}{Quy tắc Simpson}
+	Trên một đoạn $[a,b]$ với trung điểm $m=\frac{a+b}{2}$, công thức Simpson (parabol) dùng 3 điểm để xấp xỉ tích phân \cite{HaPPS,PhamKyAnh}:
+	\[
+		S(a,b)=\frac{b-a}{6}\bigl[f(a)+4f(m)+f(b)\bigr]
+	\]
+
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.52\textwidth}
 			\begin{itemize}\setlength\itemsep{5pt}
-				\item $f_3$: phần lớn các lần chia nhỏ nằm gần $x=0{,}01$.
-				\item Chia sẵn $K$ đoạn bằng nhau: đoạn đầu rất nặng, các đoạn còn lại rất nhẹ.
-				\item Một luồng làm mãi, các luồng khác chờ.
+				\item \textbf{Tính 2 mức lưới:} $S_1 = S(a,b)$ trên cả đoạn (bước thô $h$) và $S_2 = S(a,m)+S(m,b)$ trên hai nửa (bước mịn $h/2$).
+				\item \textbf{Độ chính xác bậc $O(h^4)$:} sai số địa phương $|r_{\text{loc}}|\le \frac{M_4}{90}h^5$, sai số toàn phần $|r_{\text{glob}}|\le \frac{b-a}{180}M_4 h^4$ \cite{HaPPS,PhamKyAnh}.
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\centering
+			\begin{tikzpicture}[baseline=(current bounding box.north), scale=0.84, transform shape, >=Stealth]
+				% Duong cong f(x) va parabol S1
+				\draw[thick, black!80] plot[smooth] coordinates {(0,0.45) (1.3,1.35) (2.6,1.15) (3.9,1.80) (5.2,0.85)};
+				\node[font=\footnotesize, black!80] at (4.45,1.88) {$f(x)$};
+				\draw[thick, dashed, hustprimary] plot[domain=0:5.2, samples=40] (\x, {0.45 + 0.70*(\x/2.6) - 0.50*(\x/2.6)*(\x/2.6 - 1)});
+				\node[font=\scriptsize, hustprimary] at (1.95,0.78) {parabol $S_1$};
+
+				% Truc [a,b] va 5 diem moc
+				\draw[thick, hustprimary] (0,0) -- (5.2,0);
+				\foreach \x/\y/\lbl/\col in {0/0.45/$a$/hustprimary, 1.3/1.35/$l_m$/red!75!black, 2.6/1.15/$m$/hustprimary, 3.9/1.80/$r_m$/red!75!black, 5.2/0.85/$b$/hustprimary}{
+					\draw[densely dotted, \col!60] (\x,0) -- (\x,\y);
+					\fill[\col] (\x,\y) circle (2.0pt);
+					\fill[\col] (\x,0) circle (2.2pt);
+					\node[below, font=\footnotesize, text=\col] at (\x,-0.04) {\lbl};
+				}
+
+				% Doan S2 (min h/2)
+				\draw[|<->|, thick, red!75!black] (0,-0.68) -- (2.56,-0.68);
+				\draw[|<->|, thick, red!75!black] (2.64,-0.68) -- (5.2,-0.68);
+				\node[below, font=\scriptsize, red!75!black] at (1.28,-0.70) {$S(a,m)$};
+				\node[below, font=\scriptsize, red!75!black] at (3.92,-0.70) {$S(m,b)$};
+				\node[font=\scriptsize, red!75!black] at (2.6,-1.28) {$S_2 = S(a,m) + S(m,b)$ (lưới mịn $h/2$)};
+
+				% Doan S1 (tho h)
+				\draw[|<->|, thick, hustprimary] (0,-1.64) -- (5.2,-1.64);
+				\node[below, font=\scriptsize, hustprimary] at (2.6,-1.67) {$S_1 = S(a,b)$ (lưới thô $h$)};
+
+				% Chu thich tai su dung diem
+				\node[below, font=\scriptsize, align=center, text=black!80] at (2.6,-2.16) {Tái sử dụng $f(a),f(m),f(b)$;\\chỉ tính thêm \textbf{2 điểm mới} $l_m, r_m$};
+			\end{tikzpicture}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Ước lượng sai số và dừng}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.52\textwidth}
+			\textbf{Vì sao lấy hiệu $\Delta = S_2 - S_1$ chia cho 15?}
+			\vspace{0.15cm}
+			\begin{itemize}\setlength\itemsep{4pt}
+				\item Vì sai số Simpson bậc $O(h^4)$, khi chia đôi bước lưới thì sai số giảm $2^4 = \mathbf{16\text{ lần}}$.
+				\item Gọi $E$ là sai số của nửa mịn $S_2 \Rightarrow$ sai số của $S_1$ xấp xỉ $16E$, nên $\Delta = S_2 - S_1 \approx 15E$.
+				\item \textbf{Nguyên lý Runge \cite{PhamKyAnh,Burden2011}:} sai số của $S_2$ xấp xỉ $\Delta/15$.
+			\end{itemize}
+
+			\vspace{0.1cm}
+			\begin{exampleblock}{Quy tắc dừng \& ngoại suy Richardson \cite{Burden2011}}
+				\small
+				Nếu $|\Delta|\le 15\,\mathrm{tol}$: \textbf{dừng}, nhận $S_2+\Delta/15$.\\
+				Ngược lại: \textbf{chia đôi}, giao mỗi nửa dung sai $\mathrm{tol}/2$.
+			\end{exampleblock}
+		\end{column}
+		\begin{column}{0.45\textwidth}
+			\centering
+			\begin{tikzpicture}[baseline=(current bounding box.north), scale=0.86, transform shape,
+				nodebox/.style={draw=hustprimary, rounded corners=2pt, fill=hustprimary!8, font=\scriptsize, inner sep=5pt, align=center},
+				leafok/.style={draw=green!55!black, rounded corners=2pt, fill=green!10, font=\scriptsize, inner sep=5pt, align=center},
+				leafdeep/.style={draw=orange!80!black, rounded corners=2pt, fill=orange!12, font=\scriptsize, inner sep=5pt, align=center},
+				>=Stealth]
+				\node[nodebox] (root) at (2.6,1.8) {$[a,b],\ \mathrm{tol}$\\$|\Delta|>15\,\mathrm{tol}\Rightarrow$ chia đôi};
+				\node[leafdeep] (L) at (1.1,0.4) {$[a,m],\ \mathrm{tol}/2$\\(vùng dốc: chia tiếp)};
+				\node[leafok] (R) at (4.1,0.4) {$[m,b],\ \mathrm{tol}/2$\\(vùng trơn: dừng sớm)};
+				\draw[->, thick] (root) -- (L);
+				\draw[->, thick] (root) -- (R);
+				\node[leafdeep, font=\tiny] (LL) at (0.35,-0.9) {chia sâu...};
+				\node[leafok, font=\tiny] (LR) at (1.85,-0.9) {dừng};
+				\draw[->] (L) -- (LL);
+				\draw[->] (L) -- (LR);
+			\end{tikzpicture}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Tính chất của chia thích nghi}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Khi nào ngừng chia nhỏ một đoạn?}
+				\small
+				\begin{enumerate}\setlength\itemsep{3pt}
+					\item \textbf{Đã đủ chính xác:} chênh lệch $|\Delta|\le 15\,\mathrm{tol}$ (một số giáo trình chọn ngưỡng chặt hơn là $10\,\mathrm{tol}$ \cite{Burden2011}).
+					\item \textbf{Đã chia quá nhiều lần:} số lần chia đôi liên tiếp chạm giới hạn cho phép (\texttt{maxdepth}), tránh chia mãi không dừng ở vùng hàm dựng đứng.
+					\item \textbf{Đoạn quá nhỏ không chia thêm được:} $a$ và $b$ sát nhau tới mức số thực máy tính làm tròn trung điểm $m$ trùng vào $a$ hoặc $b$.
+				\end{enumerate}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Hệ quả cho kiểm thử \& song song}
+				\small
+				\begin{itemize}\setlength\itemsep{3pt}
+					\item \textbf{Kiểm soát sai số toàn miền:} chia đôi $\mathrm{tol}/2$ mỗi lần chia $\Rightarrow$ tổng sai số \emph{ước lượng} $\le \mathrm{tol}$ (không phải chặn chặt; ví dụ $f_4, \mathrm{tol}{=}10^{-3}$ sai $3{,}2\cdot 10^{-3}$).
+					\item \textbf{Cây chia không đổi theo số luồng:} đoạn nào bị chia chỉ phụ thuộc $f, \mathrm{tol}, K$ và giới hạn chia, không phụ thuộc số luồng $\Rightarrow$ bản song song phải có \textbf{cùng số lần gọi hàm} với bản tuần tự.
+					\item \textbf{Thách thức song song hóa:} các vùng biến thiên nặng bị chia rất nhiều lần, vùng trơn dừng sớm $\Rightarrow$ khối lượng việc giữa các nhánh lệch nhau mạnh.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{Bốn hàm thử}
+	Chọn 4 hàm có nghiệm giải tích đóng để đo được \textbf{sai số thật} ($|\hat{I}-I|$):
+
+	\vspace{0.15cm}
+	\begin{table}
+		\centering
+		\setlength{\tabcolsep}{4pt}
+		\renewcommand{\arraystretch}{1.65}
+		\makebox[\textwidth][c]{%
+			\resizebox{1.06\textwidth}{!}{%
+				\begin{tabular}{|l|c|l|l|l|}
+					\hline
+					\rowcolor{hustprimary!20}
+					\textbf{Hàm $f(x)$} & \textbf{Miền} & \textbf{Đặc điểm} & \textbf{Mục đích} & \textbf{Nghiệm đúng $I$} \\
+					\hline
+					$f_1 = x^2 e^{-x}$ & $[0, 10]$ & trơn toàn miền & đối chứng & $2 - 122e^{-10}$ \\
+					\hline
+					\rowcolor{hustprimary!10}
+					$f_2 = \dfrac{1}{10^{-4}+(x-0{,}3)^2}$ & $[0, 1]$ & đỉnh nhọn tại $0{,}3$ & gom điểm quanh đỉnh & $100(\arctan 70+\arctan 30)$ \\
+					\hline
+					$f_3 = \dfrac{\sin(1/x)}{x^2}$ & $[0{,}01, 1]$ & dao động mạnh gần $0{,}01$ & thử thách lệch tải nặng & $\cos 1 - \cos 100$ \\
+					\hline
+					\rowcolor{hustprimary!10}
+					$f_4 = \sqrt{x}$ & $[0, 1]$ & kỳ dị đạo hàm tại $0$ & gom điểm ở đầu mút & $2/3$ \\
+					\hline
+				\end{tabular}%
+			}%
+		}
+	\end{table}
+
+	\vspace{0.2cm}
+	$\Rightarrow$ $f_3$ là hàm nặng nhất để đánh giá khả năng cân bằng tải của các thuật toán song song.
+\end{frame}
+
+% =====================================================================
+\section[4 Song song A2]{Thiết kế và cài đặt tích phân thích nghi}
+
+\begin{frame}{A2: Thuật toán tuần tự}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.53\textwidth}
+			\begin{block}{Mã giả}
+				\footnotesize
+				\begin{algorithmic}[1]
+					\Require Hàm $f$, đoạn $[a,b]$, dung sai $\mathrm{tol}$, độ sâu $d$
+					\Ensure Xấp xỉ $I \approx \int_a^b f(x)\,dx$
+					\State $m \gets (a + b)/2$
+					\State $S_1 \gets \text{Simpson}(a,b)$;\quad $S_2 \gets \text{Simpson}(a,m)+\text{Simpson}(m,b)$
+					\State $\Delta \gets S_2 - S_1$
+					\If{$|\Delta| \le 15\,\mathrm{tol}$ \textbf{or} $d \ge \text{maxdepth}$}
+						\State \Return $S_2 + \Delta/15$ \Comment{ngoại suy Richardson}
+					\EndIf
+					\State \Return $\textsc{AdaptiveSimpson}(a,m,\mathrm{tol}/2,d{+}1)$
+					\Statex \hspace{1.8em} $+\ \textsc{AdaptiveSimpson}(m,b,\mathrm{tol}/2,d{+}1)$
+				\end{algorithmic}
+			\end{block}
+		\end{column}
+		\begin{column}{0.44\textwidth}
+			\textbf{Phân tích} \cite{VuTTSS}
+			\begin{itemize}\setlength\itemsep{4pt}
+				\item \textbf{Độ phức tạp:} $O(M)$ với $M$ là số đoạn lá, \textbf{phụ thuộc vào $f$ và $\mathrm{tol}$} nên không biết trước.
+				\item \textbf{Phần tốn thời gian nhất:} các lần gọi tính hàm $f(x)$.
+				\item \textbf{Phụ thuộc dữ liệu:} hai nửa $[a,m]$ và $[m,b]$ độc lập nhau, chỉ cộng kết quả ở cuối.
+				\item \textbf{Thách thức:} độ sâu mỗi nhánh khác nhau $\Rightarrow$ khối lượng việc \textbf{không đều}.
+			\end{itemize}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{A2: Thiết kế PCAM}
+	Thiết kế giải thuật song song theo mô hình 4 bước PCAM của Ian Foster \cite{VuTTSS,Trobec2018}:
+
+	\vspace{0.15cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.22}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{|l|p{5.8cm}|p{5.2cm}|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Bước} & \textbf{Quyết định thiết kế} & \textbf{Ghi chú kỹ thuật} \\
+				\hline
+				\textbf{P}artitioning (Phân chia) & Mỗi đoạn $[a,b]$ (tính $S_1, S_2, \Delta$) là một tác vụ & Các đoạn độc lập, tính toán cục bộ \\
+				\hline
+				\rowcolor{hustprimary!10}
+				\textbf{C}ommunication (Giao tiếp) & Chỉ gộp tổng riêng phần và số lần gọi hàm & Giao tiếp ít; Cách C cần thêm \texttt{scan} \\
+				\hline
+				\textbf{A}gglomeration (Tích tụ) & Gom thành $K$ đoạn lớn (A) hoặc dừng tạo task tại \texttt{cutoff} (B) & Tăng tính địa phương (\emph{locality}), giảm chi phí điều phối \\
+				\hline
+				\rowcolor{hustprimary!10}
+				\textbf{M}apping (Ánh xạ) & \texttt{static/dynamic} (A), bộ lập lịch task (B), \texttt{parallel for} theo mức (C) & Quyết định mức cân bằng tải \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
+
+	\vspace{0.2cm}
+	$\Rightarrow$ Trọng tâm nằm ở bước \textbf{Agglomeration} và \textbf{Mapping} để xử lý khối lượng việc không đều.
+\end{frame}
+
+\begin{frame}{Mất cân bằng tải}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.50\textwidth}
+			\textbf{Hiện tượng trên hàm dao động $f_3$:}
+			\vspace{0.2cm}
+			\begin{itemize}\setlength\itemsep{5pt}
+				\item Tần số dao động của $\sin(1/x)/x^2$ tăng mạnh khi $x\to 0{,}01$.
+				\item Chia đều thành $K$ đoạn từ đầu khiến \textbf{đoạn đầu gánh phần lớn phép chia}; cách lập lịch tĩnh không cân bằng được tải \cite{VuTTSS,Hager2011}.
+				\item Tại rào chắn đồng bộ, luồng chậm nhất quyết định thời gian chung, làm tăng thời gian rảnh \cite{VuTTSS}.
 			\end{itemize}
 		\end{column}
 		\begin{column}{0.46\textwidth}
-			\begin{exampleblock}{Đo mất cân bằng tải}
-				\[ \text{imbalance}=\frac{\max_t \text{busy}_t}{\overline{\text{busy}}} \]
-				bằng 1 là cân bằng hoàn hảo; bằng $p$ nghĩa là chỉ một luồng làm việc.
+			\begin{exampleblock}{Thước đo mất cân bằng tải}
+				\[
+					\text{imbalance} = \frac{\max_t \text{busy}_t}{\overline{\text{busy}}} \in [1, p]
+				\]
+				\begin{itemize}\setlength\itemsep{4pt}
+					\item $\text{imbalance} = 1$: cân bằng hoàn hảo.
+					\item $\text{imbalance} = p$: chỉ một luồng làm toàn bộ việc, $p-1$ luồng còn lại chờ.
+				\end{itemize}
 			\end{exampleblock}
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Ba cách song song hóa thích nghi}
-	\small
-	\begin{tabular}{p{1.4cm}p{3.6cm}p{3.6cm}p{3.6cm}}
-		\toprule
-		& \textbf{A: chia trước} & \textbf{B: task} & \textbf{C: worklist} \\
-		\midrule
-		Ý tưởng & chia $K$ đoạn, mỗi đoạn thích nghi tuần tự & đệ quy, nửa trái thành \texttt{omp task} & danh sách đoạn theo từng mức, xử lý song song cả mức \\
-		Mapping & \texttt{schedule(dynamic)} & bộ lập lịch task & \texttt{parallel for} + scan \\
-		Điểm mạnh & đơn giản, ít overhead & tự cân bằng tải & cân bằng rất tốt \\
-		Điểm yếu & một đoạn nặng làm tắc; dung sai $\mathrm{tol}/K$ & overhead task, cần cutoff & tốn băng thông bộ nhớ \\
-		\bottomrule
-	\end{tabular}
+\begin{frame}{Ba cách A, B, C}
+	\centering
+	\begin{tikzpicture}[scale=0.84, transform shape,
+		box/.style={draw=hustprimary!70, rounded corners=3pt, fill=white, minimum width=4.4cm, minimum height=2.35cm},
+		lbl/.style={font=\footnotesize\bfseries, text=hustprimary},
+		>=Stealth]
+		\node[box] (A) at (0,0) {};
+		\node[lbl, above=2pt of A.north] {A: Chia trước $K$ đoạn};
+		\fill[red!65] (-1.85,0.22) rectangle (-1.15,0.62);
+		\fill[hustprimary!35] (-1.10,0.22) rectangle (-0.40,0.62);
+		\fill[hustprimary!20] (-0.35,0.22) rectangle (0.35,0.62);
+		\fill[hustprimary!15] (0.40,0.22) rectangle (1.10,0.62);
+		\fill[hustprimary!10] (1.15,0.22) rectangle (1.85,0.62);
+		\node[font=\tiny, align=center] at (0,-0.45) {Cắt sẵn $K$ khúc bằng nhau,\\mỗi khúc dùng $\mathrm{tol}/K$ $\Rightarrow$ khúc đầu nghẽn};
+
+		\node[box] (B) at (4.9,0) {};
+		\node[lbl, above=2pt of B.north] {B: Giao việc động (Task)};
+		\node[circle, fill=hustprimary, inner sep=2pt] (b0) at (4.9,0.72) {};
+		\node[circle, fill=hustprimary!80, inner sep=2pt] (b1) at (4.1,0.24) {};
+		\node[circle, fill=hustprimary!80, inner sep=2pt] (b2) at (5.7,0.24) {};
+		\node[circle, fill=gray!60, inner sep=2pt] (b3) at (3.6,-0.24) {};
+		\node[circle, fill=gray!60, inner sep=2pt] (b4) at (4.6,-0.24) {};
+		\draw (b0)--(b1) (b0)--(b2) (b1)--(b3) (b1)--(b4);
+		\draw[dashed, red!70!black] (3.0,-0.02) -- (6.8,-0.02);
+		\node[font=\tiny, text=red!70!black] at (6.08,0.10) {ngưỡng cutoff};
+		\node[font=\tiny, align=center] at (4.9,-0.74) {Sâu quá cutoff: vẫn chia tiếp\\nhưng chạy tuần tự (không sinh task)};
+
+		\node[box] (C) at (9.8,0) {};
+		\node[lbl, above=2pt of C.north] {C: Theo từng tầng (Worklist)};
+		\draw[fill=hustprimary!25] (7.85,0.44) rectangle (11.75,0.74);
+		\node[font=\tiny] at (9.8,0.59) {Tầng $d$: chia đều cho các luồng};
+		\draw[->, thick] (9.8,0.41) -- (9.8,0.14);
+		\draw[fill=green!15] (7.78,-0.16) rectangle (11.82,0.12);
+		\node[font=\tiny] at (9.8,-0.02) {Gom đoạn cần chia tiếp sang mảng mới};
+		\draw[->, thick] (9.8,-0.19) -- (9.8,-0.46);
+		\draw[fill=hustprimary!35] (8.05,-0.76) rectangle (11.55,-0.48);
+		\node[font=\tiny] at (9.8,-0.62) {Tầng $d+1$: tiếp tục chia đều};
+	\end{tikzpicture}
+
+	\vspace{0.18cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.18}
+		\resizebox{0.98\textwidth}{!}{
+			\begin{tabular}{|l|p{3.9cm}|p{3.9cm}|p{4.1cm}|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Tiêu chí} & \textbf{A: Chia trước $K$ đoạn} & \textbf{B: Giao việc động (Task)} & \textbf{C: Theo từng tầng (Worklist)} \\
+				\hline
+				\textbf{Ưu điểm} & Đơn giản, ít tốn công điều phối & Luồng rảnh tự nhận nhánh việc mới & Mọi tầng đều chia đều đoạn cho các luồng \\
+				\hline
+				\rowcolor{hustprimary!10}
+				\textbf{Nhược điểm} & Khúc nặng gây nghẽn; ép $\mathrm{tol}/K$ tăng việc & Tốn công tạo và xếp lịch tác vụ nhỏ & Tốn băng thông đọc/ghi danh sách qua RAM \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
 \end{frame}
 
-% =====================================================================
-\section[4 Cài đặt]{Cài đặt OpenMP}
+\begin{frame}[fragile]{Phân hoạch đều (OpenMP)}
+	Với lưới chia đều $N$ đoạn, mọi điểm tính tốn công như nhau nên chỉ cần song song hóa vòng lặp \texttt{for}:
 
-\begin{frame}[fragile]{Phân hoạch đều: \texttt{parallel for} và \texttt{reduction}}
-	\begin{columns}[t]
-		\begin{column}{0.6\textwidth}
-\begin{verbatim}
-#pragma omp parallel for reduction(+ : s) \
-        schedule(runtime) num_threads(threads)
+	\vspace{0.15cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.53\textwidth}
+\begin{lstlisting}
+#pragma omp parallel for \
+  reduction(+ : s) \
+  schedule(runtime) num_threads(threads)
 for (long long i = 1; i < n; i++)
-    s += ((i & 1) ? 4.0 : 2.0)
-         * F.f(F.a + (double)i * h);
-\end{verbatim}
+  s += ((i & 1) ? 4.0 : 2.0)
+       * F.f(F.a + (double)i * h);
+\end{lstlisting}
 		\end{column}
-		\begin{column}{0.36\textwidth}
-			\small
-			\begin{itemize}
-				\item Mỗi luồng giữ bản sao riêng của \texttt{s}, cuối cùng cộng lại.
-				\item \texttt{schedule(runtime)}: so sánh static/dynamic/guided bằng cùng một mã.
-			\end{itemize}
+		\begin{column}{0.44\textwidth}
+			\begin{block}{Giải thích cơ chế}
+				\begin{itemize}\setlength\itemsep{5pt}
+					\item \texttt{reduction(+:s)}: mỗi luồng giữ một bản sao biến \texttt{s} riêng để cộng, hết vòng lặp mới gộp lại nên không bị tranh chấp \cite{VuTTSS,Chandra2000}.
+					\item \texttt{schedule(runtime)}: cho phép đổi kiểu chia việc (\texttt{static}, \texttt{dynamic}, \texttt{guided}) khi chạy mà không cần biên dịch lại \cite{Chandra2000,Trobec2018}.
+				\end{itemize}
+			\end{block}
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}[fragile]{Cách A: chia trước $K$ đoạn}
-\begin{verbatim}
-#pragma omp parallel num_threads(threads)
-{
-  #pragma omp for schedule(runtime) reduction(+ : sum, ev)
-  for (int i = 0; i < K; i++) {
-      chunk_bounds(F.a, F.b, K, i, ai, bi);
-      Acc c = adaptive_chunk(F.f, ai, bi, tol / K, maxdepth);
-      sum += c.v;  ev += c.ev;
-  }
+\begin{frame}[fragile]{Cách A: Chia trước $K$ đoạn}
+	Cắt miền $[a,b]$ thành $K$ đoạn bằng nhau ngay từ đầu, mỗi đoạn tự chạy thích nghi tuần tự với dung sai $\mathrm{tol}/K$:
+
+	\vspace{0.15cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.54\textwidth}
+\begin{lstlisting}
+#pragma omp for schedule(runtime) \
+  reduction(+ : sum, ev)
+for (int i = 0; i < K; i++) {
+  double s0 = now();
+  chunk_bounds(F.a, F.b, K, i, ai, bi);
+  Acc c = adaptive_chunk(F.f, ai, bi,
+                         tol / K, maxdepth);
+  sum += c.v; ev += c.ev;
+  busy[(size_t)tid * 8] += now() - s0;
 }
-\end{verbatim}
-	\small
-	Mỗi đoạn dùng dung sai $\mathrm{tol}/K$. Đo thời gian bận mỗi luồng (đệm 64 byte để tránh \emph{false sharing}) $\Rightarrow$ tính imbalance.
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.43\textwidth}
+			\begin{block}{Điểm kỹ thuật cần lưu ý}
+				\begin{itemize}\setlength\itemsep{5pt}
+					\item Chia đều từ gốc giúp các luồng không cần trao đổi với nhau trong lúc tính.
+					\item Mảng đo thời gian bận \texttt{busy} được đệm cách nhau \texttt{8} số thực (\textbf{64 byte/luồng}) để các luồng không ghi đè chung một dòng cache (\emph{false sharing}) \cite{Chandra2000,Hager2011}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
 \end{frame}
 
-\begin{frame}[fragile]{Cách B: đệ quy với \texttt{omp task} và cutoff}
-\begin{verbatim}
+\begin{frame}[fragile]{Cách B: OpenMP Task}
+	Khi chia đôi một đoạn ở tầng nông, luồng hiện tại đẩy nửa trái thành một tác vụ riêng để luồng rảnh khác nhận làm:
+
+	\vspace{0.15cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.55\textwidth}
+\begin{lstlisting}
 if (depth < cutoff) {
-  #pragma omp task shared(l) firstprivate(a, m, fa, flm, fm, left, ...)
-  l = rec_task(a, m, ..., depth + 1);      // nửa trái: tạo task
-  rr = rec_task(m, b, ..., depth + 1);     // nửa phải: làm ngay
-  #pragma omp taskwait                     // đợi task xong
+  #pragma omp task shared(l) \
+    firstprivate(a, m, fa, flm, fm, left, tolh)
+  l  = rec_task(f, a, m, ..., tolh, depth+1);
+  rr = rec_task(f, m, b, ..., tolh, depth+1);
+  #pragma omp taskwait
 } else {
-  l = adaptive_rec(...);  rr = adaptive_rec(...);  // chạy tuần tự
+  l  = adaptive_rec(f, a, m, ..., tolh);
+  rr = adaptive_rec(f, m, b, ..., tolh);
 }
-\end{verbatim}
-	\small
-	Cutoff chặn việc tạo quá nhiều task nhỏ (chi phí điều phối lớn hơn việc cần làm). Khởi động: \texttt{parallel} + \texttt{single}.
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.42\textwidth}
+			\begin{block}{Vai trò của ngưỡng \texttt{cutoff} \cite{Trobec2018,Hager2011}}
+				\begin{itemize}\setlength\itemsep{5pt}
+					\item Vùng song song khởi tạo bằng \texttt{parallel} + \texttt{single} ở gốc cây.
+					\item \texttt{depth < cutoff}: tạo \texttt{omp task} cho nửa trái, tự tính nửa phải rồi đợi (\texttt{taskwait}).
+					\item \texttt{depth >= cutoff}: ngừng tạo task, chạy đệ quy tuần tự để chi phí điều phối không vượt quá thời gian tính $f(x)$.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
 \end{frame}
 
-\begin{frame}{Cách C: xử lý theo từng mức bằng prefix sum}
-	\begin{columns}[t]
-		\begin{column}{0.5\textwidth}
-			\small
-			Mỗi mức:
-			\begin{enumerate}\setlength\itemsep{3pt}
-				\item song song: tính $S_2,\Delta$ cho từng đoạn; đoạn đạt thì cộng vào tổng, đoạn chưa đạt đặt \texttt{flag}=1 và sinh hai nửa;
-				\item \texttt{exclusive\_scan} trên \texttt{flag} để biết vị trí trong danh sách mới;
-				\item song song: chép đoạn con vào danh sách mức sau.
+\begin{frame}{Cách C: Worklist}
+	Thay vì đi sâu từng nhánh, Cách C xử lý \textbf{xong hết từng tầng độ sâu} bằng hai mảng luân phiên \texttt{curr} (tầng hiện tại) và \texttt{next} (tầng sau):
+
+	\vspace{0.15cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.52\textwidth}
+			\begin{enumerate}\setlength\itemsep{5pt}
+				\item \textbf{Tính song song cả tầng:} các luồng chia đều mảng \texttt{curr} để tính $S_2, \Delta$. Đoạn nào đạt chuẩn thì cộng vào tổng; đoạn cần chia tiếp được đánh dấu \texttt{flag[i] = 1}.
+				\item \textbf{Đếm vị trí ghi (\texttt{exclusive\_scan}):} tính mảng \texttt{pos} cho biết mỗi đoạn cần chia sẽ ghi con vào ô nào.
+				\item \textbf{Nén sang tầng sau:} mỗi luồng tự ghi 2 nửa con vào \texttt{next[2*pos[i]]} và \texttt{next[2*pos[i]+1]} mà không đụng nhau.
 			\end{enumerate}
 		\end{column}
-		\begin{column}{0.46\textwidth}
-			\begin{exampleblock}{Ví dụ exclusive scan}
-				\texttt{flag = [1, 0, 1, 1, 0]}\\
-				\texttt{pos\ \ = [0, 1, 1, 2, 3]}, tổng $=3$
-			\end{exampleblock}
-			\small Scan song song theo khối: tiền tố trong khối $\to$ \texttt{barrier} $\to$ \texttt{single} cộng dồn $\to$ cộng độ lệch.
-		\end{column}
-	\end{columns}
-\end{frame}
-
-\begin{frame}{Bài chung A1: các cách cập nhật tổng}
-	\small
-	\begin{tabular}{p{3.2cm}p{5.2cm}p{3.6cm}}
-		\toprule
-		Chế độ & Cách làm & Nhận xét \\
-		\midrule
-		\texttt{omp\_reduction} & bản sao riêng mỗi luồng, gộp cuối & nhanh nhất, nên dùng \\
-		\texttt{omp\_local\_critical} & tổng cục bộ, gộp một lần bằng \texttt{critical} & gần \texttt{reduction} \\
-		\texttt{omp\_atomic} & mỗi phần tử một phép cộng nguyên tử & chậm \\
-		\texttt{omp\_critical} & mỗi phần tử qua khối \texttt{critical} & rất chậm \\
-		\texttt{omp\_racy} & không đồng bộ & \textbf{race condition}: minh họa kết quả sai \\
-		\bottomrule
-	\end{tabular}
-\end{frame}
-
-\begin{frame}{Kiểm thử đúng đắn}
-	\begin{itemize}\setlength\itemsep{6pt}
-		\item \texttt{tests/test\_all.cpp}: \textbf{696 phép kiểm tra, 0 lỗi}
-		\item So với nghiệm giải tích (sai số $\le$ dung sai) cho cả 4 hàm
-		\item Bản song song khớp bản tuần tự: \textbf{cùng cây chia đoạn, cùng số lần gọi hàm}
-		\item Tích vô hướng đúng ở mọi chế độ đồng bộ với 1, 2, 3, 4, 7, 12 luồng
-		\item Biên dịch: \texttt{g++ -O2 -std=c++17 -fopenmp -ffp-contract=off}
-		(\texttt{-ffp-contract=off}: tránh khác biệt làm tròn do FMA giữa các phiên bản)
-	\end{itemize}
-\end{frame}
-
-% =====================================================================
-\section[5 Thực nghiệm]{Thực nghiệm}
-
-\begin{frame}{Môi trường và phương pháp đo}
-	\small
-	\begin{columns}[t]
-		\begin{column}{0.5\textwidth}
-			\textbf{Môi trường}
-			\begin{itemize}\setlength\itemsep{3pt}
-				\item i5-12450H: 4 P-core (có siêu phân luồng) + 4 E-core, 12 luồng logic
-				\item RAM 15{,}7 GB, Windows 11, GCC 13.2 (MinGW)
-				\item Cắm sạc, chế độ hiệu năng cao, \TODO{quạt tối đa}
-				\item Ghim luồng: $\le 8$ luồng vào CPU logic 0--7 (P-core), nâng độ ưu tiên
-			\end{itemize}
-		\end{column}
-		\begin{column}{0.46\textwidth}
-			\textbf{Phương pháp}
-			\begin{itemize}\setlength\itemsep{3pt}
-				\item Số luồng: 1, 2, 4, 6, 8, 12
-				\item Quy mô: $N=10^6,10^7,10^8$; thích nghi: $\mathrm{tol}=10^{-6},10^{-9},10^{-12}$
-				\item Mỗi cấu hình 5 lần; báo cáo median, min--max, IQR
-				\item Speedup $=T_s/T_p$ so với \textbf{bản tuần tự cùng tham số}; chỉ tính thời gian tính toán
-			\end{itemize}
-		\end{column}
-	\end{columns}
-\end{frame}
-
-\begin{frame}{Kết quả 1: thích nghi tiết kiệm bao nhiêu so với chia đều?}
-	\footnotesize
-	Cùng mức sai số thật, bản tuần tự (Simpson đều so với Simpson thích nghi, $K=1$):
-	\vspace{0.3em}
-
-	\begin{tabular}{lrrrrr}
-		\toprule
-		& \multicolumn{2}{c}{Simpson đều} & \multicolumn{2}{c}{Thích nghi} & Tiết kiệm \\
-		Hàm & lần gọi $f$ & sai số & lần gọi $f$ & sai số & số lần gọi $f$ \\
-		\midrule
-		$f_1$ ($N{=}10^3$ / $\mathrm{tol}{=}10^{-7}$) & $1{,}0\cdot10^3$ & $3{,}3\cdot10^{-10}$ & 205 & $1{,}1\cdot10^{-10}$ & $\approx 5\times$ \\
-		$f_2$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^6$ & $1{,}6\cdot10^{-12}$ & 8\,349 & $5{,}7\cdot10^{-14}$ & $\approx 120\times$ \\
-		$f_3$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^6$ & $4{,}3\cdot10^{-11}$ & 40\,985 & $1{,}4\cdot10^{-12}$ & $\approx 24\times$ \\
-		$f_4$ ($N{=}10^7$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^7$ & $2{,}6\cdot10^{-12}$ & 553 & $1{,}0\cdot10^{-12}$ & $\approx 18\,000\times$ \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.4em}
-
-	\small $f_3$ với $N=10^3$: Simpson đều sai số $11{,}6$ (sai hoàn toàn); phải tăng lên $N=10^6$ mới đạt $10^{-11}$. Chỉ so số lần gọi $f$ (tái lập chính xác); thời gian của các cấu hình rất ngắn này được đo 1 lần nên không dùng để so sánh.
-	$\Rightarrow$ \textbf{thích nghi hiệu quả nhất ở hàm có đỉnh nhọn / kỳ dị}, gần như không lợi với hàm trơn.
-\end{frame}
-
-\begin{frame}{Kết quả 2: phân hoạch đều, $N=10^8$ (speedup, \texttt{static})}
-	\small
-	\begin{tabular}{lrrrrrrr}
-		\toprule
-		Hàm & $T_s$ (s) & 2 & 4 & 6 & 8 & 12 & Eff.\ ở 12 \\
-		\midrule
-		$f_1$ ($x^2e^{-x}$) & 4{,}25 & 1{,}93 & 3{,}19 & 4{,}25 & 5{,}04 & 5{,}74 & 0{,}48 \\
-		$f_2$ (đỉnh nhọn) & 0{,}125 & 1{,}96 & 3{,}23 & 3{,}43 & 4{,}46 & 4{,}54 & 0{,}38 \\
-		$f_3$ ($\sin(1/x)/x^2$) & 3{,}97 & 1{,}91 & 3{,}52 & 5{,}05 & 6{,}41 & 7{,}63 & 0{,}64 \\
-		$f_4$ ($\sqrt{x}$) & 0{,}141 & 1{,}90 & 3{,}37 & 3{,}26 & 3{,}75 & 4{,}99 & 0{,}42 \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.5em}
-
-	\begin{itemize}\setlength\itemsep{3pt}
-		\item $T_s$: bản tuần tự \texttt{simpson\_seq}; speedup $=T_s/T_p$.
-		\item Số luồng tăng $\Rightarrow$ speedup tăng nhưng \textbf{efficiency giảm} (từ $\approx 0{,}95$ ở 2 luồng).
-		\item Hàm nặng ($f_1$, $f_3$: $\sim 40$ ns/lần gọi) scale tốt hơn hàm nhẹ ($f_2$, $f_4$: $\sim 1$ ns/lần gọi).
-	\end{itemize}
-\end{frame}
-
-\begin{frame}{Phân hoạch đều: speedup theo số luồng (toàn bộ cấu hình)}
-	\centering
-	\includegraphics[height=5.6cm]{speedup_uniform.png}\\[2pt]
-	\small \TODO{Nhận xét: gần tuyến tính đến 4 luồng; chậm dần từ 5--8 luồng (HT); 12 luồng thêm E-core}
-\end{frame}
-
-\begin{frame}{Kết quả 3: thích nghi song song trên $f_3$ ($\mathrm{tol}=10^{-12}$)}
-	\footnotesize
-	\begin{tabular}{p{4.6cm}rrrrr}
-		\toprule
-		Cách (số luồng) & 1 & 2 & 4 & 8 & 12 \\
-		\midrule
-		A: $K{=}1024$, \texttt{dynamic} (speedup) & 0{,}99 & 1{,}27 & 1{,}29 & 1{,}27 & 1{,}28 \\
-		A: $K{=}1024$, \texttt{static} (speedup) & 1{,}00 & 1{,}00 & 0{,}98 & 0{,}99 & 0{,}98 \\
-		B: task, $K{=}1$, cutoff 12 (speedup) & 0{,}96 & 0{,}92 & 0{,}98 & 1{,}01 & 1{,}46 \\
-		C: worklist, $K{=}1024$ (speedup) & 0{,}63 & 1{,}13 & 1{,}64 & 2{,}00 & 2{,}12 \\
-		C: worklist, $K{=}1$ (speedup)$^*$ & 0{,}71 & 1{,}15 & 1{,}60 & 1{,}69 & 1{,}98 \\
-		\midrule
-		A: thời gian dynamic (s) & 2{,}17 & 1{,}70 & 1{,}68 & 1{,}70 & 1{,}69 \\
-		B: thời gian (s) & 0{,}139 & 0{,}145 & 0{,}135 & 0{,}132 & 0{,}091 \\
-		C, $K{=}1024$: thời gian (s) & 3{,}43 & 1{,}91 & 1{,}32 & 1{,}08 & 1{,}02 \\
-		C, $K{=}1$: thời gian (s)$^*$ & 0{,}190 & 0{,}116 & 0{,}083 & 0{,}079 & \textbf{0{,}068} \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.3em}
-
-	\scriptsize Chuẩn tuần tự: $K{=}1024$: 2{,}157 s (A, C $K{=}1024$); $K{=}1$: 0{,}133 s (B, C $K{=}1$). Speedup so với chuẩn riêng của từng cách.
-	$^*$Đo bổ sung (tag \texttt{k1}); trong cùng lần đo, B ở 12 luồng cho 0{,}093 s, khớp với bộ \texttt{pinned2}.
-\end{frame}
-
-\begin{frame}{Phát hiện quan trọng: chia trước $K$ đoạn làm tăng khối lượng việc}
-	\begin{columns}[t]
-		\begin{column}{0.54\textwidth}
-			\small
-			$f_3$, $\mathrm{tol}=10^{-12}$, bản tuần tự:
-			\vspace{0.3em}
-
-			\begin{tabular}{rrrr}
-				\toprule
-				$K$ & lần gọi $f$ & thời gian & sai số \\
-				\midrule
-				1 & $3{,}4\cdot10^{6}$ & 0{,}133 s & $1{,}0\cdot10^{-15}$ \\
-				1024 & $5{,}6\cdot10^{7}$ & 2{,}157 s & $2{,}0\cdot10^{-15}$ \\
-				\bottomrule
-			\end{tabular}
-			\vspace{0.5em}
-
-			Khối lượng việc tăng $\approx 16{,}6\times$ chỉ vì chia trước.
-		\end{column}
-		\begin{column}{0.42\textwidth}
-			\begin{exampleblock}{Giải thích}
-				Mỗi đoạn buộc dùng $\mathrm{tol}/K$ ngay từ đầu, kể cả vùng trơn của $f_3$ (gần $x=1$) vốn có thể được nhận ở mức thô với dung sai lỏng hơn.
-			\end{exampleblock}
-			\small $\Rightarrow$ So sánh trên \textbf{cùng cây} $K{=}1$ (12 luồng): C 0{,}068 s ($1{,}98\times$) nhanh hơn B 0{,}093 s ($1{,}44\times$); cả hai nhanh hơn A/C với $K{=}1024$ (1{,}0--1{,}7 s) hơn 10 lần.
-		\end{column}
-	\end{columns}
-\end{frame}
-
-\begin{frame}{Phân hoạch thích nghi: so sánh ba cách (toàn bộ cấu hình)}
-	\centering
-	\includegraphics[height=5.6cm]{speedup_adaptive.png}\\[2pt]
-	\scriptsize Hình từ bộ \texttt{pinned2} (C với $K{=}1024$); số liệu C với $K{=}1$ ở bảng Kết quả 3.\\
-	\small \TODO{Nhận xét: C tốt nhất trên $f_3$; A static không tăng tốc; $f_1,f_2,f_4$ chạy quá ngắn nên $<1$}
-\end{frame}
-
-\begin{frame}{Mất cân bằng tải của cách A}
-	\small
-	\begin{columns}[c]
-		\begin{column}{0.5\textwidth}\centering
-			\includegraphics[height=5.0cm]{imbalance_presplit.png}
-		\end{column}
-		\begin{column}{0.46\textwidth}
-			$f_3$, $\mathrm{tol}=10^{-12}$, $K=1024$, imbalance:
-			\vspace{0.3em}
-
-			\begin{tabular}{rrr}
-				\toprule
-				Luồng & \texttt{static} & \texttt{dynamic} \\
-				\midrule
-				2 & 2{,}00 & 1{,}55 \\
-				4 & 4{,}00 & 3{,}11 \\
-				8 & 8{,}00 & 6{,}20 \\
-				12 & 12{,}00 & 9{,}30 \\
-				\bottomrule
-			\end{tabular}
-			\vspace{0.4em}
-
-			\texttt{static}: imbalance $=p$ (một luồng làm hầu hết việc). \texttt{dynamic} giảm nhưng vẫn lớn: một đoạn quá nặng.
-		\end{column}
-	\end{columns}
-\end{frame}
-
-\begin{frame}{Kết quả 4: bài chung A1, tích vô hướng ($N=10^8$)}
-	\small
-	\begin{columns}[t]
-		\begin{column}{0.52\textwidth}
-			Thời gian tuần tự: 75{,}4 ms.
-			\vspace{0.3em}
-
-			\begin{tabular}{lrrrr}
-				\toprule
-				Speedup & 2 & 4 & 8 & 12 \\
-				\midrule
-				\texttt{omp\_reduction} & 1{,}48 & 1{,}48 & 1{,}74 & 1{,}99 \\
-				\texttt{omp\_local\_critical} & 1{,}49 & 1{,}66 & 1{,}88 & 1{,}81 \\
-				\bottomrule
-			\end{tabular}
-			\vspace{0.4em}
-
-			Tối đa $\approx 2\times$: bị chặn bởi băng thông bộ nhớ (mỗi phần tử đọc 16 byte).
-		\end{column}
 		\begin{column}{0.44\textwidth}
-			$N=10^7$, thời gian (ms):
-			\vspace{0.3em}
-
-			\begin{tabular}{lrrr}
-				\toprule
-				Chế độ & 1 & 4 & 8 \\
-				\midrule
-				tuần tự & \multicolumn{3}{c}{7{,}3} \\
-				\texttt{atomic} & 91{,}7 & 247{,}6 & 458{,}9 \\
-				\texttt{critical} & 114{,}0 & 227{,}9 & 467{,}2 \\
-				\bottomrule
-			\end{tabular}
-			\vspace{0.4em}
-
-			\texttt{atomic}/\texttt{critical} chậm hơn tuần tự khoảng $13$--$64$ lần và \textbf{càng nhiều luồng càng chậm} (tranh chấp).
+			\begin{exampleblock}{Ví dụ \texttt{exclusive\_scan}}
+				\texttt{flag = [1, 0, 1, 1, 0]}\\
+				\texttt{pos\ \ = [0, 1, 1, 2, 3]}\\
+				$\Rightarrow$ Có 3 đoạn cần chia tiếp, sinh ra 6 đoạn con ở mảng \texttt{next}.
+			\end{exampleblock}
+			\vspace{0.15cm}
+			\small \textbf{Cách đếm song song:} mỗi luồng đếm trong khối riêng $\to$ đồng bộ (\texttt{barrier}) $\to$ cộng dồn đầu khối $\to$ cộng độ lệch vào \texttt{pos}.
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Bài chung A1: hình tổng hợp}
-	\begin{columns}[c]
-		\begin{column}{0.48\textwidth}\centering
-			\includegraphics[width=\textwidth]{dot_speedup.png}
-		\end{column}
-		\begin{column}{0.48\textwidth}\centering
-			\includegraphics[width=\textwidth]{dot_naive.png}
-		\end{column}
-	\end{columns}
-	\small \TODO{Nhận xét theo hình; đối chiếu với bảng ở slide trước}
-\end{frame}
+\begin{frame}[c]{Kiểm thử}
+	Bộ kiểm thử tự động chạy qua \textbf{696 phép kiểm tra với 0 lỗi}:
 
-% =====================================================================
-\section[6 Phân tích]{Phân tích và thảo luận}
-
-\begin{frame}{Vì sao speedup không tuyến tính?}
-	\begin{itemize}\setlength\itemsep{5pt}
-		\item \textbf{Amdahl}: phần tuần tự (khởi tạo, gom kết quả) chặn speedup tối đa $\le 1/f$.
-		\item \textbf{Phần cứng lai}: 5--8 luồng dùng chung P-core (siêu phân luồng) nên mỗi luồng chỉ nhanh thêm khoảng 20--30\%; 12 luồng thêm 4 E-core chậm hơn khoảng 3 lần.
-		\item \textbf{Giới hạn bộ nhớ}: tích vô hướng chỉ cần 1 phép nhân + 1 phép cộng trên 16 byte $\Rightarrow$ băng thông RAM dùng chung là nút cổ chai (memory-bound); tích phân là compute-bound.
-		\item \textbf{Overhead}: hàm ngắn (0,1--2 ms) thì chi phí tạo luồng/task lớn hơn việc cần làm.
-		\item \textbf{Mất cân bằng tải}: A với $f_3$ (imbalance $\to 6$--$9$ ở 8--12 luồng).
+	\vspace{0.2cm}
+	\begin{itemize}\setlength\itemsep{6pt}
+		\item \textbf{Đối chiếu với nghiệm giải tích:} kiểm tra cả 4 hàm $f_1\text{--}f_4$ (sai số $\le 10^{-5}$ với thích nghi, $\le 10^{-7}$ với Simpson đều $N{=}4\cdot10^6$); trong bộ số đo chính thức, sai số thật $\le \mathrm{tol}$ ở mọi cấu hình $\mathrm{tol}\le 10^{-6}$.
+		\item \textbf{Đối chiếu 3 cách với bản tuần tự:} cả ba cách A, B, C khi chạy từ 1 đến 12 luồng đều cho \textbf{đúng số lần gọi hàm} như bản tuần tự cùng $K$.
+		\item \textbf{Kiểm tra bài chung A1:} cả 4 chế độ đồng bộ đúng đều cho kết quả chính xác khi chạy ở 1, 2, 3, 4, 7 và 12 luồng.
+		%\item \textbf{Kiểm soát sai số dấu phẩy động:} biên dịch với cờ \texttt{-ffp-contract=off} để trình biên dịch không gộp phép nhân-cộng FMA gây lệch bit cuối giữa bản tuần tự và song song.
 	\end{itemize}
 \end{frame}
 
-\begin{frame}{Bài học đo đạc: hệ điều hành chuyển luồng giữa P-core và E-core}
-	\begin{columns}[t]
-		\begin{column}{0.54\textwidth}
-			\small
-			\begin{itemize}\setlength\itemsep{4pt}
-				\item Lần đo đầu (không ghim, bộ \texttt{full}): \texttt{simpson\_seq}, $f_1$, $N=10^8$ mất 11{,}4--12{,}7 s.
-				\item Nguyên nhân: luồng bị chuyển giữa P-core và E-core.
-				\item Khắc phục: ghim luồng + nâng ưu tiên (bộ \texttt{pinned2}): cùng cấu hình chỉ còn 4{,}19--4{,}33 s.
-				\item 12 luồng (\texttt{pinned2}): median IQR/median 1{,}1\% trên 10 cấu hình chạy $\ge 10$ ms; 6{,}3\% trên cả 60 cấu hình (ca rất ngắn nhiễu hơn); riêng $f_1$, $N=10^8$: 13{,}8\%.
-			\end{itemize}
+% =====================================================================
+\section[5 Thực nghiệm A2]{Thực nghiệm tích phân thích nghi}
+
+\begin{frame}{Hiệu quả thích nghi}
+	So sánh hai bản \emph{tuần tự} ở cùng mức sai số thật: Simpson \textbf{chia đều} (\texttt{simpson\_seq}) với Simpson \textbf{thích nghi} (\texttt{adapt\_seq}, không chia trước, $K=1$):
+
+	\vspace{0.15cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.2}
+		\resizebox{0.96\textwidth}{!}{
+			\begin{tabular}{|l|r|r|r|r|r|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Hàm (cấu hình)} & \textbf{Đều: gọi $f$} & \textbf{Đều: sai số} & \textbf{Thích nghi: gọi $f$} & \textbf{Thích nghi: sai số} & \textbf{Tiết kiệm} \\
+				\hline
+				$f_1$ ($N{=}10^3$ / $\mathrm{tol}{=}10^{-7}$) & $1{,}0\cdot 10^3$ & $3{,}3\cdot 10^{-10}$ & 205 & $1{,}1\cdot 10^{-10}$ & $\approx \mathbf{5\times}$ \\
+				\hline
+				\rowcolor{hustprimary!10}
+				$f_2$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot 10^6$ & $1{,}6\cdot 10^{-12}$ & 8\,349 & $5{,}7\cdot 10^{-14}$ & $\approx \mathbf{120\times}$ \\
+				\hline
+				$f_3$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot 10^6$ & $4{,}3\cdot 10^{-11}$ & 40\,985 & $1{,}4\cdot 10^{-12}$ & $\approx \mathbf{24\times}$ \\
+				\hline
+				\rowcolor{hustprimary!10}
+				$f_4$ ($N{=}10^7$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot 10^7$ & $2{,}6\cdot 10^{-12}$ & 553 & $1{,}0\cdot 10^{-12}$ & $\approx \mathbf{18\,000\times}$ \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
+
+	\vspace{0.15cm}
+	\begin{itemize}\setlength\itemsep{3pt}
+		\item Với $f_3$ ở $N=10^3$, chia đều cho sai số tới $11{,}6$; phải tăng lên $N=10^6$ mới đạt $10^{-11}$.
+		\item Chỉ so số lần gọi $f$ để có thể tái lập 100\%; phép kiểm tra độ chính xác chỉ chạy 1 lần (không chạy làm nóng) trên các ca rất ngắn nên không dùng tỉ lệ thời gian.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Chia đều: Số liệu}
+	Speedup của Simpson chia đều song song (\texttt{simpson\_omp}, \texttt{schedule(static)}) với $N=10^8$, tính theo $T_s$ là thời gian bản tuần tự (\texttt{simpson\_seq}):
+
+	\vspace{0.2cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.25}
+		\resizebox{0.95\textwidth}{!}{
+			\begin{tabular}{|l|r|r|r|r|r|r|r|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Hàm} & \textbf{$T_s$ (s)} & \textbf{2 luồng} & \textbf{4 luồng} & \textbf{6 luồng} & \textbf{8 luồng} & \textbf{12 luồng} & \textbf{Eff@12} \\
+				\hline
+				$f_1$ ($x^2 e^{-x}$) & 4{,}25 & 1{,}93 & 3{,}19 & 4{,}25 & 5{,}04 & 5{,}74 & 0{,}48 \\
+				\hline
+				\rowcolor{hustprimary!10}
+				$f_2$ (đỉnh nhọn) & 0{,}125 & 1{,}96 & 3{,}23 & 3{,}43 & 4{,}46 & 4{,}54 & 0{,}38 \\
+				\hline
+				$f_3$ ($\sin(1/x)/x^2$) & 3{,}97 & 1{,}91 & 3{,}52 & 5{,}05 & 6{,}41 & \textbf{7{,}63} & \textbf{0{,}64} \\
+				\hline
+				\rowcolor{hustprimary!10}
+				$f_4$ ($\sqrt{x}$) & 0{,}141 & 1{,}90 & 3{,}37 & 3{,}26 & 3{,}75 & 4{,}99 & 0{,}42 \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
+
+	\vspace{0.2cm}
+	\begin{itemize}\setlength\itemsep{4pt}
+		\item Hiệu suất giảm từ $\approx 0{,}95$ (2 luồng) xuống $0{,}38\text{--}0{,}64$ (12 luồng) do Hyper-Threading và E-core.
+		\item Hàm nặng ($f_1, f_3$: $\sim 40$ ns/lần gọi) scale tốt hơn rõ rệt so với hàm nhẹ ($f_2, f_4$: $\sim 1$ ns/lần gọi).
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Chia đều: Biểu đồ}
+	\centering
+	\includegraphics[width=0.96\textwidth, keepaspectratio]{slide_uniform_n1e8.png}
+
+	\vspace{0.15cm}
+	$\Rightarrow$ Tăng tốc gần tuyến tính tới 4 luồng (4 P-core), thoải dần ở 5--8 luồng (HT) và 12 luồng (+E-core).
+\end{frame}
+
+\begin{frame}{Ảnh hưởng của việc chia trước $K$ đoạn}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.51\textwidth}
+			\textbf{Thí nghiệm tuần tự trên $f_3$, $\mathrm{tol}=10^{-12}$:}
+			\vspace{0.2cm}
+
+			\begin{table}
+				\centering
+				\renewcommand{\arraystretch}{1.2}
+				\resizebox{\textwidth}{!}{
+					\begin{tabular}{|r|r|r|r|}
+						\hline
+						\rowcolor{hustprimary!20}
+						\textbf{$K$} & \textbf{Lần gọi $f$} & \textbf{Thời gian} & \textbf{Sai số thật} \\
+						\hline
+						1 & $3{,}4\cdot 10^6$ & \textbf{0{,}133 s} & $1{,}0\cdot 10^{-15}$ \\
+						\hline
+						\rowcolor{hustprimary!10}
+						1024 & $5{,}6\cdot 10^7$ & 2{,}157 s & $2{,}0\cdot 10^{-15}$ \\
+						\hline
+					\end{tabular}
+				}
+			\end{table}
+
+			\vspace{0.15cm}
+			\begin{block}{Nguyên nhân khối lượng việc tăng}
+				Chia trước $K=1024$ ép mọi đoạn dùng dung sai $\mathrm{tol}/1024$ ngay từ đầu, khiến cả vùng trơn của hàm gần $x=1$ cũng bị chia mịn dư thừa.
+			\end{block}
 		\end{column}
-		\begin{column}{0.42\textwidth}
-			\begin{exampleblock}{Ý nghĩa}
-				Số liệu song song trên máy lai chỉ đáng tin sau khi \textbf{kiểm soát vị trí chạy} của luồng; nhóm loại bỏ các bộ số liệu không ghim khỏi báo cáo.
-			\end{exampleblock}
+		\begin{column}{0.45\textwidth}
+			\centering
+			\includegraphics[width=0.95\textwidth, keepaspectratio]{slide_imbalance_f3.png}
+
+			\vspace{0.1cm}
+			\begin{table}
+				\centering
+				\renewcommand{\arraystretch}{1.1}
+				\resizebox{\textwidth}{!}{
+					\begin{tabular}{|l|r|r|r|r|}
+						\hline
+						\rowcolor{hustprimary!20}
+						\textbf{Imbalance ($K{=}1024$)} & \textbf{2} & \textbf{4} & \textbf{8} & \textbf{12} \\
+						\hline
+						\texttt{static} & 2{,}00 & 4{,}00 & 8{,}00 & 12{,}00 \\
+						\hline
+						\rowcolor{hustprimary!10}
+						\texttt{dynamic} & 1{,}55 & 3{,}11 & 6{,}20 & 9{,}30 \\
+						\hline
+					\end{tabular}
+				}
+			\end{table}
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Khi nào dùng cách nào?}
-	\small
-	\begin{tabular}{p{3.2cm}p{4.3cm}p{4.8cm}}
-		\toprule
-		Tình huống & Nên dùng & Lý do \\
-		\midrule
-		Hàm trơn, việc đều & phân hoạch đều + \texttt{reduction} & ít overhead nhất \\
-		Việc không đều, dung sai vừa phải ($10^{-9}$) & A với $K\approx 1024$ + \texttt{dynamic} & nghiên cứu $K$: tốt nhất quanh 1024 \\
-		Việc rất lệch, dung sai rất chặt ($10^{-12}$) & C với $K{=}1$ (hoặc B với cutoff phù hợp) & giữ cây $K{=}1$, không tăng khối lượng việc như chia trước $K$ \\
-		Hàm quá ngắn (dưới vài ms) & bản tuần tự & overhead lớn hơn lợi ích ($f_2$; $f_3$ với $\mathrm{tol}=10^{-9}$) \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.4em}
+\begin{frame}{So sánh A, B, C}
+	\noindent{\small Độ tăng tốc (so với bản tuần tự cùng $K$) và thời gian chạy 12 luồng trên $f_3$, $\mathrm{tol}=10^{-12}$ ($K$: số khúc cắt sẵn từ đầu):}
 
-	\TODO{Nhóm kiểm tra lại khuyến nghị này với số liệu trước khi chốt}
+	\vspace{0.1cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.08}
+		\resizebox{0.96\textwidth}{!}{
+			\begin{tabular}{|l|r|r|r|r|r|r|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Phương pháp} & \textbf{1 luồng} & \textbf{2 luồng} & \textbf{4 luồng} & \textbf{8 luồng} & \textbf{12 luồng} & \textbf{Thời gian 12t} \\
+				\hline
+				\multicolumn{7}{|l|}{\textbf{Nhóm 1 --- Không cắt trước ($K=1$)} (tuần tự: $0{,}133\text{ s}$, $3{,}4\cdot 10^6$ lần gọi $f$)} \\
+				\hline
+				\textbf{C: Theo tầng (Worklist), $K{=}1$} & 0{,}71 & 1{,}15 & 1{,}60 & 1{,}69 & \textbf{1{,}98} & \textbf{0{,}068 s} \\
+				\hline
+				\rowcolor{hustprimary!10}
+				B: Giao việc động (Task), $K{=}1$ & 0{,}96 & 0{,}92 & 0{,}98 & 1{,}01 & 1{,}46 & 0{,}091 s \\
+				\hline
+				\multicolumn{7}{|l|}{\textbf{Nhóm 2 --- Cắt sẵn $K=1024$ khúc} (tuần tự: $2{,}157\text{ s}$, $5{,}6\cdot 10^7$ lần gọi $f$)} \\
+				\hline
+				C: Theo tầng (Worklist), $K{=}1024$ & 0{,}63 & 1{,}13 & 1{,}64 & 2{,}00 & 2{,}12 & 1{,}02 s \\
+				\hline
+				\rowcolor{hustprimary!10}
+				A: Chia trước (\texttt{dynamic}) & 0{,}99 & 1{,}27 & 1{,}29 & 1{,}27 & 1{,}28 & 1{,}69 s \\
+				\hline
+				A: Chia trước (\texttt{static}) & 1{,}00 & 1{,}00 & 0{,}98 & 0{,}99 & 0{,}98 & 2{,}20 s \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
+
+	\vspace{0.05cm}
+	\begin{itemize}\setlength\itemsep{2pt}\small
+		\item \textbf{Cách C không cắt trước ($K=1$, 0,068 s)} nhanh nhất toàn bảng, nhanh hơn nhóm cắt sẵn $K=1024$ từ \textbf{15 đến 32 lần}.
+		\item Ở 1 luồng, Cách C chậm hơn đệ quy ($0{,}71\times$) do đọc/ghi mảng theo tầng, nhưng từ 2--12 luồng vượt trội nhờ chia đều tải.
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Thích nghi: Biểu đồ}
+	\centering
+	\includegraphics[width=0.96\textwidth, keepaspectratio]{slide_adaptive_f3.png}
+
+	\vspace{0.1cm}
+	{\small $\Rightarrow$ Chỉ bài $f_3$ ($\mathrm{tol}=10^{-12}$) đủ nặng để chạy song song nhanh hơn; còn $f_1, f_2, f_4$ chạy quá nhanh ($0{,}02\text{--}2\text{ ms}$) nên công mở và điều phối luồng còn tốn hơn thời gian tính.}
+\end{frame}
+
+\begin{frame}{Mở rộng GPU (CUDA)}
+	\noindent{\small Thử nghiệm thêm trên card đồ họa NVIDIA RTX 4050 Laptop; bộ kiểm thử tự động đạt \textbf{189/189} phép kiểm tra (kết quả đúng với bản tuần tự; riêng $f_1, f_3$ lệch $\le 0{,}1\%$ số lần gọi hàm do phần cứng GPU làm tròn \texttt{exp}/\texttt{sin} hơi khác CPU).}
+
+	\vspace{0.02cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Cách chạy 3 bài toán trên GPU}
+				\small
+				\begin{itemize}\setlength\itemsep{2pt}
+					\item \textbf{Simpson đều:} chia $10^8$ điểm cho hàng nghìn luồng GPU cùng tính rồi cộng gộp theo nhóm.
+					\item \textbf{Simpson thích nghi:} xử lý từng tầng giống Cách C; cộng dồn vị trí để gom đoạn chia tiếp sang mảng mới.
+					\item \textbf{Tích vô hướng:} thử 3 cách cộng như CPU: gộp nhiều tầng, cộng theo nhóm rồi gộp, và cộng thẳng biến chung.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Vì sao phải tách thời gian chép dữ liệu?}
+				\small
+				\begin{itemize}\setlength\itemsep{2pt}
+					\item CPU (RAM) và GPU (VRAM) dùng 2 bộ nhớ riêng; muốn GPU xử lý mảng dữ liệu thì phải chép qua khe PCIe.
+					\item \textbf{Tích phân:} chỉ gửi vài tham số nhỏ ($a, b, n, \mathrm{tol}$) $\Rightarrow$ thời gian chép không đáng kể.
+					\item \textbf{Tích vô hướng ($N{=}10^8$):} chép $1{,}6\text{ GB}$ từ RAM sang GPU mất \textbf{158,2 ms}, trong khi GPU tính xong chỉ mất \textbf{8,8 ms}.
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+\end{frame}
+
+\begin{frame}{GPU: So sánh hiệu năng}
+	\noindent{\small Lấy \textbf{trung vị 10 lần đo}; so với bản tuần tự (MSVC) đo cùng phiên và bản OpenMP tốt nhất (12 luồng):}
+
+	\vspace{0.1cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.1}
+		\resizebox{0.98\textwidth}{!}{
+			\begin{tabular}{|l|r|r|r|r|r|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Bài toán / Công đoạn} & \textbf{Tuần tự (MSVC)} & \textbf{OpenMP tốt nhất} & \textbf{GPU (CUDA)} & \textbf{Nhanh hơn tuần tự} & \textbf{Nhanh hơn OpenMP} \\
+				\hline
+				Simpson đều, $f_1$ ($N{=}10^8$) & 470,4 ms & 740,7 ms$^\dagger$ & 31,4 ms & 15,0$\times$ & 23,6$\times$$^\dagger$ \\
+				\hline
+				\rowcolor{hustprimary!10}
+				Simpson đều, $f_2$ ($N{=}10^8$) & 171,1 ms & 27,5 ms & 16,6 ms & 10,3$\times$ & 1,66$\times$ \\
+				\hline
+				Simpson đều, $f_3$ ($N{=}10^8$) & 694,6 ms & 521,1 ms$^\dagger$ & 40,4 ms & 17,2$\times$ & 12,9$\times$$^\dagger$ \\
+				\hline
+				\rowcolor{hustprimary!10}
+				Simpson đều, $f_4$ ($N{=}10^8$) & 169,6 ms & 28,3 ms & 17,8 ms & 9,53$\times$ & 1,59$\times$ \\
+				\hline
+				Thích nghi $f_3$ ($\mathrm{tol}{=}10^{-12}, K{=}1$) & 41,5 ms & 67,7 ms$^\dagger$ & \textbf{5,24 ms} & \textbf{7,92$\times$} & \textbf{12,9$\times$} \\
+				\hline
+				\rowcolor{hustprimary!10}
+				Thích nghi nhỏ $f_2$ ($\mathrm{tol}{=}10^{-9}, K{=}1$) & 0,036 ms & 0,191 ms & 0,84 ms & 0,04$\times$ & 0,23$\times$ \\
+				\hline
+				Tích vô hướng $10^8$ (chỉ tính trên GPU) & 72,3 ms & 37,9 ms & \textbf{8,81 ms} & \textbf{8,21$\times$} & \textbf{4,31$\times$} \\
+				\hline
+				\rowcolor{hustprimary!10}
+				Tích vô hướng $10^8$ (+ chép 158 ms từ RAM) & 72,3 ms & 37,9 ms & 167,0 ms & 0,43$\times$ & 0,23$\times$ \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
+
+	\vspace{0.05cm}
+	{\scriptsize $^\dagger$OpenMP biên dịch bằng GCC/MinGW (hàm \texttt{exp}, \texttt{sin} chậm hơn MSVC $4\text{--}8\times$), nên với $f_1, f_3$ cần so chính với tuần tự MSVC.}
+\end{frame}
+
+\begin{frame}{GPU: Khi nào nhanh, khi nào chậm?}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Khi nào dùng GPU có lợi?}
+				\small
+				\begin{itemize}\setlength\itemsep{2pt}
+					\item \textbf{Simpson đều $N{=}10^8$:} nhanh hơn tuần tự $9{,}5\text{--}17{,}2\times$ (rõ nhất ở hàm nặng $f_1, f_3$).
+					\item \textbf{Thích nghi đủ lớn ($f_3, 10^{-12}, K{=}1$):} 5,24 ms, nhanh hơn tuần tự $7{,}92\times$ và OpenMP $12{,}9\times$.
+					\item \textbf{Tích vô hướng khi dữ liệu nằm sẵn trên GPU:} 8,81 ms, nhanh hơn tuần tự $8{,}21\times$ và OpenMP $4{,}31\times$.
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.48\textwidth}
+			\begin{block}{Khi nào GPU chậm hơn CPU?}
+				\small
+				\begin{itemize}\setlength\itemsep{2pt}
+					\item \textbf{Thích nghi bài nhỏ ($f_2, f_4$):} mỗi tầng cây phải gọi GPU một lượt mới $\Rightarrow$ công gọi lệnh lớn hơn công tính ($0{,}84\text{--}2{,}13\text{ ms}$).
+					\item \textbf{Tích vô hướng tính 1 lần từ RAM CPU:} chép $1{,}6\text{ GB}$ qua PCIe tốn 158,2 ms $\Rightarrow$ tổng 167 ms, thua CPU ($0{,}43\times$).
+					\item \textbf{Cộng trực tiếp vào 1 biến chung ($N{=}10^7$):} hàng triệu luồng tranh nhau cộng (13,6 ms), thua tuần tự ($0{,}55\times$).
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+
+	\vspace{0.02cm}
+	{\scriptsize $\Rightarrow$ Kiểm chứng 10 lần đo: GPU $\ge 5$ ms chạy rất đều (trung bình và trung vị lệch $\le 4\%$; bài nhỏ $\sim$1--2 ms lệch tới 18\%); CPU đôi lúc bị giật (tích vô hướng vọt 153,4 ms, kéo trung bình lên 83,2 vs trung vị 72,3 ms) $\Rightarrow$ báo cáo dùng \textbf{trung vị}.}
 \end{frame}
 
 % =====================================================================
-\section[7 Kết luận]{Kết luận}
+\section[6 Tổng kết]{Tổng kết, khuyến nghị và kết luận}
 
-\begin{frame}{Kết luận và hạn chế}
-	\footnotesize
-	\begin{columns}[t]
-		\begin{column}{0.48\textwidth}
-			\textbf{Kết luận}
-			\begin{itemize}\setlength\itemsep{4pt}
-				\item Cả ba cách song song đúng (khớp nghiệm và khớp bản tuần tự).
-				\item Thích nghi giảm số lần gọi hàm từ $5\times$ đến hàng nghìn lần so với chia đều ở cùng sai số.
-				\item Phân hoạch đều: speedup 4,5--7,6 ở 12 luồng (tùy hàm).
-				\item Thích nghi ($f_3$, $\mathrm{tol}=10^{-12}$): C với $K{=}1$ nhanh nhất ($\sim 2\times$, 0{,}068 s); chia trước $K{=}1024$ làm tăng việc $\sim 16\times$.
-				\item Tích vô hướng $\sim 2\times$ vì băng thông bộ nhớ; \texttt{atomic}/\texttt{critical} chậm hơn tuần tự.
-			\end{itemize}
+\begin{frame}{Giới hạn tăng tốc}
+	Năm nguyên nhân chính khiến \emph{speedup} thực tế thấp hơn tuyến tính lý tưởng:
+
+	\vspace{0.2cm}
+	\begin{enumerate}\setlength\itemsep{5pt}
+		\item \textbf{Định luật Amdahl \cite{VuTTSS,Trobec2018}:} với phần tuần tự chiếm tỉ lệ $f$, $S_p(n) = \dfrac{1}{f + \frac{1-f}{p}} \le \dfrac{1}{f}$.
+		\item \textbf{Kiến trúc CPU lai:} luồng 5--8 dùng chung P-core (HT chỉ thêm $\sim 20\text{--}30\%$); luồng 9--12 chạy trên E-core chậm hơn $\sim 3\times$.
+		\item \textbf{Băng thông RAM \cite{Hager2011}:} tích vô hướng là bài toán \emph{memory-bound} ($\sim 2\times$), khác với tích phân (\emph{compute-bound}).
+		\item \textbf{Chi phí điều phối:} với hàm chạy dưới vài ms ($f_1, f_2, f_4$), overhead tạo luồng/task lớn hơn công việc.
+		\item \textbf{Mất cân bằng tải \cite{VuTTSS,Hager2011}:} Cách A trên $f_3$ có \texttt{imbalance} tới $6{,}2\text{--}9{,}3$ ở 8--12 luồng.
+	\end{enumerate}
+\end{frame}
+
+\begin{frame}{Khuyến nghị}
+	Hướng dẫn chọn chiến lược phù hợp theo đặc điểm bài toán và dung sai:
+
+	\vspace{0.2cm}
+	\begin{table}
+		\centering
+		\renewcommand{\arraystretch}{1.25}
+		\resizebox{\textwidth}{!}{
+			\begin{tabular}{|p{3.6cm}|p{3.8cm}|p{5.5cm}|}
+				\hline
+				\rowcolor{hustprimary!20}
+				\textbf{Tình huống} & \textbf{Phương pháp nên dùng} & \textbf{Lý do} \\
+				\hline
+				Hàm trơn, việc đều & Phân hoạch đều + \texttt{reduction} & Ít overhead nhất, đạt $5{,}7\text{--}7{,}6\times$ (nếu hàm nặng) \\
+				\hline
+				\rowcolor{hustprimary!10}
+				Lệch vừa, $\mathrm{tol}\approx 10^{-9}$ & Cách A ($K{\approx}1024$) + \texttt{dynamic} & Điểm tối ưu thực nghiệm quanh $K=1024$ \\
+				\hline
+				Rất lệch, $\mathrm{tol}\le 10^{-12}$ & Cách C với $K{=}1$ (hoặc B) & Giữ nguyên cây $K=1$, không phình việc $16{,}6\times$ \\
+				\hline
+				\rowcolor{hustprimary!10}
+				Thời gian chạy $< \text{vài ms}$ & Bản tuần tự & Tránh lỗ chi phí tạo luồng/task OpenMP \\
+				\hline
+			\end{tabular}
+		}
+	\end{table}
+\end{frame}
+
+\begin{frame}{Kết luận}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.49\textwidth}
+			\begin{block}{Kết luận (trả lời Q1--Q4)}
+				\begin{itemize}\setlength\itemsep{4pt}
+					\item \textbf{Q1:} 696/696 phép kiểm tra đạt; khớp giải tích và cây tuần tự.
+					\item \textbf{Q2:} Thích nghi giảm $5\times$ đến $18\,000\times$ số lần gọi hàm.
+					\item \textbf{Q3:} Chia đều đạt $4{,}5\text{--}7{,}6\times$; với $f_3$ ($\mathrm{tol}=10^{-12}$), \textbf{C ($K=1$)} nhanh nhất ($0{,}068\text{ s}, 1{,}98\times$).
+					\item \textbf{Q4:} A1 bão hòa $\sim 2\times$ vì băng thông; ghim P-core loại bỏ nhiễu chuyển nhân.
+				\end{itemize}
+			\end{block}
 		\end{column}
-		\begin{column}{0.48\textwidth}
-			\textbf{Hạn chế và hướng phát triển}
-			\begin{itemize}\setlength\itemsep{4pt}
-				\item Máy lai P/E, một máy duy nhất.
-				\item GPU (RTX 4050) có FP64 yếu $\Rightarrow$ chưa làm CUDA \TODO{xác nhận}.
-				\item Hướng: phân bổ dung sai theo trọng số thay vì $\mathrm{tol}/K$, tự điều chỉnh $K$/cutoff, SIMD, đo trên máy khác.
-			\end{itemize}
+		\begin{column}{0.47\textwidth}
+			\begin{block}{Hạn chế \& hướng phát triển}
+				\begin{itemize}\setlength\itemsep{4pt}
+					\item Thực nghiệm mới chạy trên một máy laptop CPU lai (i5-12450H).
+					\item GPU (CUDA): nhanh $8$--$21\times$ so tuần tự khi việc lớn; FP64 của RTX 4050 yếu và chép dữ liệu làm mất lợi thế ở tích vô hướng.
+					\item Hướng mở rộng: phân bổ dung sai theo trọng số thay $\mathrm{tol}/K$, tự chỉnh $K$/cutoff, SIMD và đo trên máy chủ đồng nhất.
+				\end{itemize}
+			\end{block}
 		\end{column}
 	\end{columns}
 \end{frame}
 
 \begin{frame}{Tài liệu tham khảo}
-	\small
+	\footnotesize
 	\begin{thebibliography}{9}
-		\bibitem{Quinn} M. J. Quinn, \emph{Parallel Programming in C with MPI and OpenMP}, McGraw-Hill, 2003.
-		\bibitem{Grama} A. Grama et al., \emph{Introduction to Parallel Computing}, 2nd ed., Addison-Wesley, 2003.
-		\bibitem{Foster} I. Foster, \emph{Designing and Building Parallel Programs}, Addison-Wesley, 1995 (PCAM).
-		\bibitem{Burden} R. L. Burden, J. D. Faires, \emph{Numerical Analysis}, Cengage, (Simpson thích nghi).
-		\bibitem{Slide} Slide bài giảng Tính toán song song (MI4364), HUST, 2025.
-		\bibitem{OMP} OpenMP Architecture Review Board, \emph{OpenMP API Specification}.
+		\bibitem{VuTTSS} Vũ Thành Nam, \emph{Bài giảng học phần Tính toán song song (MI4364)}, Khoa Toán - Tin, Đại học Bách khoa Hà Nội.
+		\bibitem{Trobec2018} R. Trobec, B. Slivnik, P. Bulić, B. Robič, \emph{Introduction to Parallel Computing: From Algorithms to Programming on State-of-the-Art Platforms}, Springer, 2018.
+		\bibitem{Chandra2000} R. Chandra, L. Dagum, D. Kohr, D. Maydan, J. McDonald, R. Menon, \emph{Parallel Programming in OpenMP}, Morgan Kaufmann, 2000.
+		\bibitem{Hager2011} G. Hager, G. Wellein, \emph{Introduction to High Performance Computing for Scientists and Engineers}, CRC Press, 2011.
+		\bibitem{HaPPS} Hà Thị Ngọc Yến, \emph{Bài giảng học phần Phương pháp số (MI3042) --- Chương Tính gần đúng đạo hàm, tích phân xác định}, ĐH Bách khoa Hà Nội, 2024.
+		\bibitem{PhamKyAnh} Phạm Kỳ Anh, \emph{Giải tích số}, NXB Đại học Quốc gia Hà Nội, 2000.
+		\bibitem{Burden2011} R. L. Burden, J. D. Faires, \emph{Numerical Analysis}, 9th ed., Brooks/Cole, Cengage Learning, 2011.
 	\end{thebibliography}
-	\TODO{Kiểm tra lại thông tin sách/slide đúng với tài liệu nhóm thực sự dùng}
 \end{frame}
 
-% =====================================================================
-\section[8 Phụ lục]{Phụ lục (slide dự phòng cho phần hỏi đáp)}
+\hustthankyou
 
-\begin{frame}{Ví dụ tính tay: $f_4=\sqrt{x}$ trên $[0,1]$, $\mathrm{tol}=10^{-3}$}
-	\small
-	\begin{columns}[t]
-		\begin{column}{0.5\textwidth}
-			\begin{itemize}\setlength\itemsep{3pt}
-				\item $f(0)=0,\ f(0{,}5)=0{,}707107,\ f(1)=1$
-				\item $S_1=\frac16(0+4\cdot0{,}707107+1)=0{,}638071$
-				\item $f(0{,}25)=0{,}5$: $S_L=\frac{0{,}5}{6}(0+2+0{,}707107)=0{,}225592$
-				\item $f(0{,}75)=0{,}866025$: $S_R=\frac{0{,}5}{6}(0{,}707107+3{,}464102+1)=0{,}430934$
-				\item $S_2=0{,}656526,\ \Delta=0{,}018455$
+% =====================================================================
+\section[Phụ lục]{Phụ lục (slide dự phòng hỏi đáp)}
+
+\begin{frame}{Ví dụ tính tay}
+	Minh họa một bước chia trên $f_4=\sqrt{x}$ trên $[0,1]$ với $\mathrm{tol}=10^{-3}$:
+
+	\vspace{0.2cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.51\textwidth}
+			\begin{itemize}\setlength\itemsep{5pt}
+				\item $f(0)=0,\ f(0{,}5)=0{,}707107,\ f(1)=1$.
+				\item $S_1=\frac{1}{6}(0+4\cdot 0{,}707107+1)=0{,}638071$.
+				\item $f(0{,}25)=0{,}5 \Rightarrow S_L=\frac{0{,}5}{6}(0+2+0{,}707107)=0{,}225592$.
+				\item $f(0{,}75)=0{,}866025 \Rightarrow S_R=0{,}430934$.
+				\item $S_2=S_L+S_R=0{,}656526,\quad \Delta=0{,}018455$.
 			\end{itemize}
 		\end{column}
-		\begin{column}{0.46\textwidth}
-			\begin{exampleblock}{Kết luận}
-				$15\,\mathrm{tol}=0{,}015<|\Delta|$ $\Rightarrow$ \textbf{phải chia tiếp}.\\[2pt]
-				Nếu dừng ngay: $S_2+\Delta/15=0{,}657757$, còn lệch $\approx 0{,}009$ so với $2/3$.
+		\begin{column}{0.45\textwidth}
+			\begin{exampleblock}{Kết luận bước đầu}
+				$15\,\mathrm{tol}=0{,}015 < |\Delta|=0{,}018455 \Rightarrow$ \textbf{phải chia tiếp}.\\[4pt]
+				Nếu dừng sớm tại đây: $S_2+\Delta/15=0{,}657757$, còn lệch $\approx 0{,}009$ so với $2/3$.
 			\end{exampleblock}
-			\small Nửa gần $x=0$ còn phải chia nhiều lần (cong gắt); nửa phải dừng sớm $\Rightarrow$ đúng là \emph{thích nghi}.
+			\vspace{0.2cm}
+			Nửa trái gần $x=0$ chia sâu nhiều mức; nửa phải trơn nên dừng sớm.
 		\end{column}
 	\end{columns}
 \end{frame}
 
-\begin{frame}{Nghiên cứu $K$ (cách A): $f_3$, $\mathrm{tol}=10^{-9}$, 8 luồng}
-	\footnotesize
-	\begin{tabular}{lrrrrrrr}
-		\toprule
-		$K$ & 4 & 16 & 64 & 256 & 1024 & 4096 & 16384 \\
-		\midrule
-		\texttt{dynamic}, thời gian (ms) & 1{,}66 & 1{,}69 & 1{,}29 & 0{,}72 & \textbf{0{,}58} & 0{,}83 & 1{,}80 \\
-		\texttt{static}, thời gian (ms) & 1{,}69 & 1{,}77 & 1{,}71 & 1{,}80 & 1{,}82 & 1{,}86 & 2{,}33 \\
-		imbalance (\texttt{dynamic}) & 7{,}9 & 7{,}5 & 5{,}8 & 3{,}0 & 2{,}0 & 2{,}0 & 2{,}0 \\
-		số lần gọi $f$ ($\times10^3$) & 41{,}0 & 41{,}0 & 41{,}1 & 41{,}6 & 44{,}5 & 58{,}3 & 116{,}3 \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.5em}
+\begin{frame}{Nghiên cứu tham số K}
+	Ảnh hưởng của $K$ trên Cách A ($f_3$, $\mathrm{tol}=10^{-9}$, 8 luồng; chuẩn tuần tự $K=1$ là $1{,}70\text{ ms}$):
 
-	\begin{itemize}\setlength\itemsep{3pt}
-		\item $K$ nhỏ: ít đoạn nên mất cân bằng; $K$ rất lớn: khối lượng việc tăng ($\mathrm{tol}/K$) và overhead điều phối $\Rightarrow$ tốt nhất ở khoảng $K=1024$.
-		\item Chuẩn tuần tự $K=1$: 1{,}70 ms $\Rightarrow$ A tốt nhất nhanh hơn $\approx 2{,}9\times$ ở $\mathrm{tol}=10^{-9}$.
-		\item \texttt{static} gần như không cải thiện (imbalance gần $p$).
-	\end{itemize}
+	\vspace{0.15cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.56\textwidth}
+			\begin{table}
+				\centering
+				\renewcommand{\arraystretch}{1.2}
+				\resizebox{\textwidth}{!}{
+					\begin{tabular}{|l|r|r|r|r|r|r|r|}
+						\hline
+						\rowcolor{hustprimary!20}
+						\textbf{$K$} & \textbf{4} & \textbf{16} & \textbf{64} & \textbf{256} & \textbf{1024} & \textbf{4096} & \textbf{16384} \\
+						\hline
+						\texttt{dynamic} (ms) & 1{,}66 & 1{,}69 & 1{,}29 & 0{,}72 & \textbf{0{,}58} & 0{,}83 & 1{,}80 \\
+						\hline
+						\rowcolor{hustprimary!10}
+						\texttt{static} (ms) & 1{,}69 & 1{,}77 & 1{,}71 & 1{,}80 & 1{,}82 & 1{,}86 & 2{,}33 \\
+						\hline
+						imbal.\ (\texttt{dyn}) & 7{,}9 & 7{,}5 & 5{,}8 & 3{,}0 & 2{,}0 & 2{,}0 & 2{,}0 \\
+						\hline
+						\rowcolor{hustprimary!10}
+						gọi $f$ ($\times 10^3$) & 41{,}0 & 41{,}0 & 41{,}1 & 41{,}6 & 44{,}5 & 58{,}3 & 116{,}3 \\
+						\hline
+					\end{tabular}
+				}
+			\end{table}
+
+			\vspace{0.15cm}
+			\small $\Rightarrow$ $K$ nhỏ gây lệch tải; $K$ quá lớn tăng việc ($\mathrm{tol}/K$) và overhead; tối ưu quanh $K=1024$ ($\approx 2{,}9\times$).
+		\end{column}
+		\begin{column}{0.41\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{slide_study_k.png}
+		\end{column}
+	\end{columns}
 \end{frame}
 
-\begin{frame}{Nghiên cứu cutoff (cách B): $\mathrm{tol}=10^{-9}$, 8 luồng}
-	\footnotesize
-	\begin{tabular}{lrrrrrrr}
-		\toprule
-		cutoff & 0 & 2 & 4 & 8 & 12 & 16 & 20 \\
-		\midrule
-		$f_3$, thời gian (ms) & 1{,}81 & 1{,}79 & 1{,}78 & \textbf{1{,}40} & 1{,}66 & 2{,}87 & 4{,}84 \\
-		$f_2$, thời gian (ms) & \textbf{0{,}087} & 0{,}088 & 0{,}099 & 0{,}262 & 0{,}729 & 1{,}30 & 1{,}23 \\
-		\bottomrule
-	\end{tabular}
-	\vspace{0.5em}
+\begin{frame}{Nghiên cứu cutoff}
+	Ảnh hưởng của \texttt{cutoff} trên Cách B ($\mathrm{tol}=10^{-9}$, 8 luồng):
 
-	\begin{itemize}\setlength\itemsep{3pt}
-		\item Cutoff quá lớn $\Rightarrow$ tạo quá nhiều task nhỏ $\Rightarrow$ chậm hơn nhiều (overhead).
-		\item $f_3$: cutoff tốt nhất $\approx 8$ (1,40 ms, nhanh hơn tuần tự $K=1$ 1,70 ms khoảng $1{,}2\times$).
-		\item $f_2$: việc quá ngắn, \textbf{không cutoff nào thắng bản tuần tự} (0,026 ms).
-	\end{itemize}
+	\vspace{0.15cm}
+	\begin{columns}[T,onlytextwidth]
+		\begin{column}{0.56\textwidth}
+			\begin{table}
+				\centering
+				\renewcommand{\arraystretch}{1.2}
+				\resizebox{\textwidth}{!}{
+					\begin{tabular}{|l|r|r|r|r|r|r|r|}
+						\hline
+						\rowcolor{hustprimary!20}
+						\textbf{\texttt{cutoff}} & \textbf{0} & \textbf{2} & \textbf{4} & \textbf{8} & \textbf{12} & \textbf{16} & \textbf{20} \\
+						\hline
+						$f_3$ (ms) & 1{,}81 & 1{,}79 & 1{,}78 & \textbf{1{,}40} & 1{,}66 & 2{,}87 & 4{,}84 \\
+						\hline
+						\rowcolor{hustprimary!10}
+						$f_2$ (ms) & \textbf{0{,}087} & 0{,}088 & 0{,}099 & 0{,}262 & 0{,}729 & 1{,}30 & 1{,}23 \\
+						\hline
+					\end{tabular}
+				}
+			\end{table}
+
+			\vspace{0.15cm}
+			\begin{itemize}\setlength\itemsep{4pt}
+				\item $f_3$: tối ưu quanh \texttt{cutoff} $=8$ ($1{,}40\text{ ms}$, hơn tuần tự $1{,}70\text{ ms}$ khoảng $1{,}2\times$).
+				\item $f_2$: việc quá ngắn, mọi \texttt{cutoff} đều chậm hơn tuần tự ($0{,}026\text{ ms}$).
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.41\textwidth}
+			\centering
+			\includegraphics[width=\textwidth]{slide_study_cutoff.png}
+		\end{column}
+	\end{columns}
 \end{frame}
 
 \begin{frame}[fragile]{Tái lập kết quả}
-	\small
 	\begin{itemize}\setlength\itemsep{4pt}
-		\item Cấu trúc: \texttt{src/seq}, \texttt{src/omp}, \texttt{src/dot}, \texttt{tests/}, \texttt{scripts/}, \texttt{results/}, \texttt{docs/}.
-		\item Các lệnh (từ thư mục gốc dự án):
+		\item Cấu trúc mã nguồn: \texttt{src/seq}, \texttt{src/omp}, \texttt{src/dot}, \texttt{tests/}, \texttt{scripts/}, \texttt{results/}, \texttt{docs/}.
+		\item Chạy từ thư mục gốc dự án để sinh lại toàn bộ CSV và biểu đồ:
 	\end{itemize}
-\begin{verbatim}
-mingw32-make test                                  # 696 phép kiểm tra
+\begin{lstlisting}[language=bash]
+mingw32-make test                                  # 696 phep kiem tra CPU
 python scripts/run_experiments.py --preset full --tag pinned2
-python scripts/analyze.py --tag pinned2            # bảng + biểu đồ
+python scripts/analyze.py --tag pinned2            # bang + bieu do CPU
 python scripts/run_experiments.py --preset k1 --only integrate --tag k1
-python scripts/analyze.py --tag k1                 # C, B với K=1
-\end{verbatim}
-	\small
-	Mỗi lần chạy lưu CSV thô, CSV tổng hợp, \texttt{env\_*.json} (môi trường) trong \texttt{results/}; biểu đồ sinh từ CSV, không dựng tay.
+python scripts/analyze.py --tag k1                 # C, B voi K=1
+python scripts/make_slide_figs.py                  # bieu do slide
+scripts\build_cuda.bat test                        # 189 phep kiem tra GPU
+python scripts/run_cuda.py --reps 10 --tag cuda10  # do GPU 10 lan
+python scripts/analyze_cuda.py --tag cuda10        # tong hop GPU
+\end{lstlisting}
+	\vspace{0.1cm}
+	$\Rightarrow$ Mỗi lần chạy lưu CSV thô, CSV tổng hợp và \texttt{env\_*.json} vào \texttt{results/}; mọi biểu đồ được vẽ tự động từ CSV.
 \end{frame}
-
-\hustthankyou
 
 \end{document}
