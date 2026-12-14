@@ -334,7 +334,7 @@ if (depth < cutoff) {
 			\textbf{Môi trường}
 			\begin{itemize}\setlength\itemsep{3pt}
 				\item i5-12450H: 4 P-core (có siêu phân luồng) + 4 E-core, 12 luồng logic
-				\item RAM \TODO{16 GB}, Windows 11, GCC 13.2 (MinGW)
+				\item RAM 15{,}7 GB, Windows 11, GCC 13.2 (MinGW)
 				\item Cắm sạc, chế độ hiệu năng cao, \TODO{quạt tối đa}
 				\item Ghim luồng: $\le 8$ luồng vào CPU logic 0--7 (P-core), nâng độ ưu tiên
 			\end{itemize}
@@ -356,20 +356,20 @@ if (depth < cutoff) {
 	Cùng mức sai số thật, bản tuần tự (Simpson đều so với Simpson thích nghi, $K=1$):
 	\vspace{0.3em}
 
-	\begin{tabular}{lrrrrrr}
+	\begin{tabular}{lrrrrr}
 		\toprule
-		& \multicolumn{2}{c}{Simpson đều} & \multicolumn{2}{c}{Thích nghi} & \multicolumn{2}{c}{Tiết kiệm} \\
-		Hàm & lần gọi $f$ & sai số & lần gọi $f$ & sai số & số lần gọi & thời gian \\
+		& \multicolumn{2}{c}{Simpson đều} & \multicolumn{2}{c}{Thích nghi} & Tiết kiệm \\
+		Hàm & lần gọi $f$ & sai số & lần gọi $f$ & sai số & số lần gọi $f$ \\
 		\midrule
-		$f_1$ ($N{=}10^3$ / $\mathrm{tol}{=}10^{-7}$) & $1{,}0\cdot10^3$ & $3{,}3\cdot10^{-10}$ & 205 & $1{,}1\cdot10^{-10}$ & $\approx 5\times$ & $\approx 3\times$ \\
-		$f_2$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^6$ & $1{,}6\cdot10^{-12}$ & 8\,349 & $5{,}7\cdot10^{-14}$ & $\approx 120\times$ & $\approx 37\times$ \\
-		$f_3$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^6$ & $4{,}3\cdot10^{-11}$ & 40\,985 & $1{,}4\cdot10^{-12}$ & $\approx 24\times$ & $\approx 23\times$ \\
-		$f_4$ ($N{=}10^7$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^7$ & $2{,}6\cdot10^{-12}$ & 553 & $1{,}0\cdot10^{-12}$ & $\approx 18\,000\times$ & $\approx 2\,800\times$ \\
+		$f_1$ ($N{=}10^3$ / $\mathrm{tol}{=}10^{-7}$) & $1{,}0\cdot10^3$ & $3{,}3\cdot10^{-10}$ & 205 & $1{,}1\cdot10^{-10}$ & $\approx 5\times$ \\
+		$f_2$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^6$ & $1{,}6\cdot10^{-12}$ & 8\,349 & $5{,}7\cdot10^{-14}$ & $\approx 120\times$ \\
+		$f_3$ ($N{=}10^6$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^6$ & $4{,}3\cdot10^{-11}$ & 40\,985 & $1{,}4\cdot10^{-12}$ & $\approx 24\times$ \\
+		$f_4$ ($N{=}10^7$ / $\mathrm{tol}{=}10^{-9}$) & $1{,}0\cdot10^7$ & $2{,}6\cdot10^{-12}$ & 553 & $1{,}0\cdot10^{-12}$ & $\approx 18\,000\times$ \\
 		\bottomrule
 	\end{tabular}
 	\vspace{0.4em}
 
-	\small $f_3$ với $N=10^3$: Simpson đều sai số $11{,}6$ (sai hoàn toàn); phải tăng lên $N=10^6$ mới đạt $10^{-11}$.
+	\small $f_3$ với $N=10^3$: Simpson đều sai số $11{,}6$ (sai hoàn toàn); phải tăng lên $N=10^6$ mới đạt $10^{-11}$. Chỉ so số lần gọi $f$ (tái lập chính xác); thời gian của các cấu hình rất ngắn này được đo 1 lần nên không dùng để so sánh.
 	$\Rightarrow$ \textbf{thích nghi hiệu quả nhất ở hàm có đỉnh nhọn / kỳ dị}, gần như không lợi với hàm trơn.
 \end{frame}
 
@@ -377,17 +377,18 @@ if (depth < cutoff) {
 	\small
 	\begin{tabular}{lrrrrrrr}
 		\toprule
-		Hàm & $T_1$ (s) & 2 & 4 & 6 & 8 & 12 & Eff.\ ở 12 \\
+		Hàm & $T_s$ (s) & 2 & 4 & 6 & 8 & 12 & Eff.\ ở 12 \\
 		\midrule
-		$f_1$ ($x^2e^{-x}$) & 4{,}20 & 1{,}93 & 3{,}19 & 4{,}25 & 5{,}04 & 5{,}74 & 0{,}48 \\
-		$f_2$ (đỉnh nhọn) & 0{,}122 & 1{,}96 & 3{,}23 & 3{,}43 & 4{,}46 & 4{,}54 & 0{,}38 \\
-		$f_3$ ($\sin(1/x)/x^2$) & 3{,}98 & 1{,}91 & 3{,}52 & 5{,}05 & 6{,}41 & 7{,}63 & 0{,}64 \\
+		$f_1$ ($x^2e^{-x}$) & 4{,}25 & 1{,}93 & 3{,}19 & 4{,}25 & 5{,}04 & 5{,}74 & 0{,}48 \\
+		$f_2$ (đỉnh nhọn) & 0{,}125 & 1{,}96 & 3{,}23 & 3{,}43 & 4{,}46 & 4{,}54 & 0{,}38 \\
+		$f_3$ ($\sin(1/x)/x^2$) & 3{,}97 & 1{,}91 & 3{,}52 & 5{,}05 & 6{,}41 & 7{,}63 & 0{,}64 \\
 		$f_4$ ($\sqrt{x}$) & 0{,}141 & 1{,}90 & 3{,}37 & 3{,}26 & 3{,}75 & 4{,}99 & 0{,}42 \\
 		\bottomrule
 	\end{tabular}
 	\vspace{0.5em}
 
 	\begin{itemize}\setlength\itemsep{3pt}
+		\item $T_s$: bản tuần tự \texttt{simpson\_seq}; speedup $=T_s/T_p$.
 		\item Số luồng tăng $\Rightarrow$ speedup tăng nhưng \textbf{efficiency giảm} (từ $\approx 0{,}95$ ở 2 luồng).
 		\item Hàm nặng ($f_1$, $f_3$: $\sim 40$ ns/lần gọi) scale tốt hơn hàm nhẹ ($f_2$, $f_4$: $\sim 1$ ns/lần gọi).
 	\end{itemize}
@@ -454,6 +455,7 @@ if (depth < cutoff) {
 \begin{frame}{Phân hoạch thích nghi: so sánh ba cách (toàn bộ cấu hình)}
 	\centering
 	\includegraphics[height=5.6cm]{speedup_adaptive.png}\\[2pt]
+	\scriptsize Hình từ bộ \texttt{pinned2} (C với $K{=}1024$); số liệu C với $K{=}1$ ở bảng Kết quả 3.\\
 	\small \TODO{Nhận xét: C tốt nhất trên $f_3$; A static không tăng tốc; $f_1,f_2,f_4$ chạy quá ngắn nên $<1$}
 \end{frame}
 
@@ -553,10 +555,10 @@ if (depth < cutoff) {
 		\begin{column}{0.54\textwidth}
 			\small
 			\begin{itemize}\setlength\itemsep{4pt}
-				\item Lần đo đầu (không ghim): cùng mã, cùng cấu hình, thời gian dao động tới $\sim 3$--$4$ lần ($4{,}3\to 12{,}4\to 4{,}4$ s).
+				\item Lần đo đầu (không ghim, bộ \texttt{full}): \texttt{simpson\_seq}, $f_1$, $N=10^8$ mất 11{,}4--12{,}7 s.
 				\item Nguyên nhân: luồng bị chuyển giữa P-core và E-core.
-				\item Khắc phục: ghim luồng + nâng ưu tiên $\Rightarrow$ 6 lần đo liên tiếp $\approx 4{,}15$ s.
-				\item Kết quả: độ phân tán ở 12 luồng giảm mạnh (median IQR/median $\sim 1\%$).
+				\item Khắc phục: ghim luồng + nâng ưu tiên (bộ \texttt{pinned2}): cùng cấu hình chỉ còn 4{,}19--4{,}33 s.
+				\item 12 luồng (\texttt{pinned2}): median IQR/median 1{,}1\% trên 10 cấu hình chạy $\ge 10$ ms; 6{,}3\% trên cả 60 cấu hình (ca rất ngắn nhiễu hơn); riêng $f_1$, $N=10^8$: 13{,}8\%.
 			\end{itemize}
 		\end{column}
 		\begin{column}{0.42\textwidth}
@@ -642,7 +644,7 @@ if (depth < cutoff) {
 		\begin{column}{0.46\textwidth}
 			\begin{exampleblock}{Kết luận}
 				$15\,\mathrm{tol}=0{,}015<|\Delta|$ $\Rightarrow$ \textbf{phải chia tiếp}.\\[2pt]
-				Nếu dừng ngay: $S_2+\Delta/15=0{,}657756$, còn lệch $\approx 0{,}009$ so với $2/3$.
+				Nếu dừng ngay: $S_2+\Delta/15=0{,}657757$, còn lệch $\approx 0{,}009$ so với $2/3$.
 			\end{exampleblock}
 			\small Nửa gần $x=0$ còn phải chia nhiều lần (cong gắt); nửa phải dừng sớm $\Rightarrow$ đúng là \emph{thích nghi}.
 		\end{column}
@@ -685,7 +687,7 @@ if (depth < cutoff) {
 	\begin{itemize}\setlength\itemsep{3pt}
 		\item Cutoff quá lớn $\Rightarrow$ tạo quá nhiều task nhỏ $\Rightarrow$ chậm hơn nhiều (overhead).
 		\item $f_3$: cutoff tốt nhất $\approx 8$ (1,40 ms, nhanh hơn tuần tự $K=1$ 1,70 ms khoảng $1{,}2\times$).
-		\item $f_2$: việc quá ngắn, \textbf{không cutoff nào thắng bản tuần tự} (0,028 ms).
+		\item $f_2$: việc quá ngắn, \textbf{không cutoff nào thắng bản tuần tự} (0,026 ms).
 	\end{itemize}
 \end{frame}
 
@@ -699,6 +701,8 @@ if (depth < cutoff) {
 mingw32-make test                                  # 696 phép kiểm tra
 python scripts/run_experiments.py --preset full --tag pinned2
 python scripts/analyze.py --tag pinned2            # bảng + biểu đồ
+python scripts/run_experiments.py --preset k1 --only integrate --tag k1
+python scripts/analyze.py --tag k1                 # C, B với K=1
 \end{verbatim}
 	\small
 	Mỗi lần chạy lưu CSV thô, CSV tổng hợp, \texttt{env\_*.json} (môi trường) trong \texttt{results/}; biểu đồ sinh từ CSV, không dựng tay.
