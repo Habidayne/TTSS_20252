@@ -62,3 +62,21 @@ Quy định của đề: ghi công cụ, ngày dùng, mục đích, prompt chín
 - **Ghi chú:** một bản phân tích "phương pháp tích phân nào dễ song song theo PCAM" (Monte Carlo, hợp thành, Romberg, thích nghi) do nhóm lấy từ
   công cụ khác có trích dẫn dạng `[passage index]` không rõ nguồn; AI khuyên không cài thêm phương pháp ngoài phạm vi đề và không dùng các trích dẫn đó
   trong báo cáo khi chưa tìm được nguồn gốc.
+
+### Lần 3 – 2026-12-14 – Claude Code (Claude Opus 5.5; Anthropic)
+
+- **Mục đích:** bổ sung bản GPU (CUDA) cho cả tích phân và tích vô hướng; đo và so sánh với bản CPU.
+- **Prompt chính:** "Bổ sung CUDA cho 2 phần tích vô hướng lẫn tích phân."
+- **AI đã làm:** cài CUDA Toolkit 12.8 (winget, thành viên đồng ý và bấm xác nhận quyền quản trị); viết
+  `src/cuda/cuda_kernels.cu(h)`, `src/main_integrate_cuda.cu`, `src/main_dot_cuda.cu`, `tests/test_cuda.cu`,
+  `scripts/build_cuda.bat`, `scripts/run_cuda.py`, `scripts/analyze_cuda.py`; thêm mục README và 1 slide "Mở rộng: GPU".
+  Không sửa mã CPU trong `src/seq`, `src/omp`, `src/dot`.
+- **Thí nghiệm `cuda`:** AI chạy `run_cuda.py --tag cuda` (5 lần đo, ghim P-core) và `analyze_cuda.py`; số liệu trong
+  `results/raw_*_cuda.csv` do chương trình đo, AI không sửa số.
+- **Kiểm chứng đã làm (do AI chạy):** `test_cuda.exe` 189 đạt / 0 lỗi. Lần đầu có 4 lỗi (f3, tol 1e-12: số lần gọi hàm GPU
+  khác tuần tự 0,09%); AI đo trực tiếp và xác nhận `exp`/`sin` GPU khác CPU 1 ulp ở ~5–10% số điểm (`sqrt` trùng tuyệt đối),
+  nên nới điều kiện cho f1, f3 (lệch ≤ 0,5% số lần gọi hàm), giữ điều kiện trùng tuyệt đối cho f2, f4. Phát hiện thêm:
+  bản tuần tự MSVC tính f1 nhanh hơn bản GCC/MinGW ~8 lần, f3 ~4 lần (thư viện toán MinGW chậm) — đã ghi chú trong slide/README.
+- **Kiểm chứng nhóm còn phải làm:** tự chạy lại `scripts\build_cuda.bat test` và `run_cuda.py`, đối chiếu số trên slide GPU với
+  `results/compare_cuda_cuda.csv`; tự giải thích được vì sao tích vô hướng trên GPU thua khi tính cả thời gian chép dữ liệu.
+
