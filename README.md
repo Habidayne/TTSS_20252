@@ -23,13 +23,15 @@ Chi tiết phân công thành viên xem [CONTRIBUTIONS.md](CONTRIBUTIONS.md); c�
 mingw32-make          # Windows: build/integrate.exe, dot.exe, test_all.exe
 mingw32-make test     # Windows: chạy bộ kiểm thử CPU
 # Trên Linux/WSL: make && make test
-python -m unittest discover -s tests -p "test_experiment_io.py"
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
 Bộ kiểm thử (`tests/test_all.cpp`) kiểm tra: kết quả so với nghiệm giải tích; các bản chia đều khớp kết quả tuần tự trong dung sai; các bản thích nghi (chia trước, worklist, task)
 khớp giá trị và số lần gọi hàm với bản tuần tự có cùng phân hoạch ban đầu; tích vô hướng đúng ở
 các chế độ đồng bộ (không tính bản `omp_racy` cố ý sai); với 1, 2, 3, 4, 7, 12 luồng.
 Số lần gọi hàm bằng nhau không phải phép kiểm tra trực tiếp toàn bộ cấu trúc cây.
+Bản mở rộng kiểm tra thêm các trường hợp biên và tham số CLI tích phân CPU. GitHub Actions
+chạy build, test và smoke test CPU; không chạy CUDA hoặc sử dụng thời gian trên CI làm số liệu báo cáo.
 
 ## Chạy thí nghiệm
 
@@ -46,6 +48,8 @@ python scripts/analyze.py --tag k1_recheck
 chạy nếu tag đã tồn tại để tránh ghi đè dữ liệu và biểu đồ. Nếu một cấu hình lỗi hoặc CSV thiếu dòng,
 chiến dịch trả mã lỗi khác 0, ghi `results/run_failed_<tag>.log` và không công bố bộ CSV chưa hoàn tất.
 Bộ mới có manifest kiểm tra trong tệp môi trường; các bộ cũ vẫn phân tích được nhưng chưa có manifest.
+
+Xem [checklist tái lập](docs/REPRODUCIBILITY.md) để biết cách kiểm chứng số liệu và môi trường.
 
 Kết quả nằm trong `results/`:
 
@@ -110,7 +114,9 @@ src/omp/      bản OpenMP: chia đều, thích nghi A (chia trước), B (task)
 src/dot/      bài chung: tích vô hướng
 src/cuda/     bản GPU (CUDA): Simpson đều, Simpson thích nghi theo mức, tích vô hướng
 src/main_*.cpp, src/main_*_cuda.cu  chương trình đo, in CSV
-tests/        kiểm thử tự động
+tests/        kiểm thử tự động C++/Python
+.github/workflows/  CI CPU
+docs/         checklist tái lập
 scripts/      chạy đo, kiểm tra dữ liệu CSV, ghi môi trường và phân tích CPU/GPU
 results/      dữ liệu đo gốc, bảng tổng hợp, biểu đồ và thông tin môi trường
 AI_USAGE.md  CONTRIBUTIONS.md

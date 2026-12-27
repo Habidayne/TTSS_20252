@@ -87,4 +87,18 @@
   - Nhóm trực tiếp rà soát nội dung, cấu trúc, thuật ngữ từng chương (đổi thuật ngữ thống nhất sang *sai số cho trước*, *điểm nghẽn*, *mất cân bằng tải*, *báo cáo*), tinh chỉnh câu chữ ở `Loimodau.tex`, `Ch1_TongQuan.tex`, `Ch2_LyThuyet_PCAM.tex`, `Bia.tex` và `Phancong.tex`.
   - Thành viên tự chạy trực tiếp trên máy các lệnh tái lập (`python scripts/run_experiments.py --preset smoke`, `build/integrate.exe`, `build/dot.exe`, `build/dot_cuda.exe`, `build/integrate_cuda.exe`) và xác nhận kết quả khớp sát với số liệu trong báo cáo: `adapt_worklist` ($f_3, 10^{-12}, K=1, 12\text{t}$) đạt `0,0686 s` / `3.391.597` lần gọi hàm; `simpson_omp` ($f_1, 10^8, 8\text{t}$) đạt `0,865 s`; `dot` (`omp_reduction`, $10^8, 12\text{t}$) đạt `40,2 ms` (sai số `0`); `dot_cuda` (`cuda_reduce`, $10^8$) đạt kernel `9,9 ms` / chép PCIe `189,5 ms`; `adapt_cuda` ($f_3, 10^{-12}, K=1$) đạt `13,4 ms` / `3.385.329` lần gọi hàm.
 
+### Lần 5 – 2026-12-27 – ChatGPT (OpenAI)
 
+- **Mục đích:** rà soát repository và chuẩn bị patch hoàn thiện trước khi nộp.
+  Nhóm yêu cầu 5 thay đổi: kiểm tra và bảo vệ dữ liệu thực nghiệm, đồng bộ README,
+  bổ sung test biên, CI CPU và checklist tái lập.
+- **AI đã đề xuất và chuẩn bị:** kiểm tra CSV/manifest, không ghi đè tag cũ;
+  kiểm tra tham số CLI tích phân CPU, thêm test biên C++ và test Python;
+  cấu hình GitHub Actions CPU, cập nhật tài liệu. Không đổi lõi thuật toán,
+  mã CUDA, CSV/biểu đồ thực nghiệm đã lưu hoặc phân công thành viên.
+- **Kiểm chứng của AI trên môi trường Linux riêng:** GCC 14.2.0, Python 3.12.16;
+  718 phép kiểm tra CPU đạt, 0 lỗi (696 cũ + 22 mới); 11 test Python đạt.
+  Smoke (116 cấu hình, 232 dòng), check (205 cấu hình, 205 dòng) và bước phân tích
+  đều thành công. Đây là lần chạy kiểm chứng trên máy khác, không phải số liệu báo cáo.
+- **Giới hạn:** chưa kiểm thử thực tế CUDA/Windows và chưa chạy GitHub Actions trên GitHub.
+  Thành viên cần đọc patch, kiểm tra lại trên máy nhóm và duyệt trước khi đưa vào nhánh chính.

@@ -78,7 +78,7 @@ def _win_pin(proc, mask, high):
 
 def affinity_mask(threads, policy):
     """auto: <=8 luong -> CPU logic 0-7 (4 P-core x 2 luong HT cua i5-12450H); 12 luong -> tat ca.
-    Co the doi bang --p-cpus (so CPU logic cua P-core)."""
+    PCPUS la gia dinh cua may nhom, khong tu dong phat hien topology."""
     if policy == "none" or os.name != "nt":
         return 0
     n_p = PCPUS[0]

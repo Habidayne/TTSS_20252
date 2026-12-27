@@ -18,3 +18,8 @@ slides/*.vrb
 build/*.lib
 build/*.exp
 slides/*.synctex.gz
+
+# File tam/loi khi chay chien dich (khong phai so lieu bao cao)
+results/.*.lock/
+results/.*-*/
+results/run_failed_*.log
