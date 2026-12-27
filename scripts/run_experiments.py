@@ -8,6 +8,7 @@ Vi du:
 Nhom nen: cam sac, che do hieu nang cao, dong ung dung nen, khong dung may khi dang chay.
 """
 import argparse
+import csv
 import os
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import env_info  # noqa: E402
+from experiment_io import HEADERS, campaign, file_record, validate_output  # noqa: E402
 
 EXE = ".exe" if os.name == "nt" else ""
 FUNCS = ["f1", "f2", "f3", "f4"]
@@ -176,44 +178,52 @@ def run_set(name, exe_name, configs, out_path, reps, warmup, extra_env, cooldown
             affinity="auto", high=True):
     exe = ROOT / "build" / (exe_name + EXE)
     if not exe.exists():
-        sys.exit(f"Chua build: {exe} (chay `mingw32-make` hoac `make` truoc)")
+        raise ValueError(f"Chua build: {exe} (chay `mingw32-make` hoac `make` truoc)")
     configs = list(configs)
     if shuffle_seed is not None:  # xao tron thu tu de lech thoi gian/nhiet khong trung voi so luong
         import random
         random.Random(shuffle_seed).shuffle(configs)
-    first = not out_path.exists()
+    if not configs:
+        raise ValueError(f"{name}: khong co cau hinh")
+    failures = []
+    rows_written = 0
     t_start = time.time()
-    with open(out_path, "a", encoding="utf-8", newline="") as fh:
+    with open(out_path, "w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh, lineterminator="\n")
+        writer.writerow(HEADERS[exe_name])
         for i, (label, args) in enumerate(configs, 1):
-            r = 1 if label in ("accuracy",) else reps
+            r = 1 if label == "accuracy" else reps
             cmd = [str(exe), *map(fmt, args), "--label", label, "--reps", str(r),
-                   "--warmup", "0" if label in ("accuracy",) else str(warmup)]
-            if first:
-                cmd.append("--header")
-                first = False
-            thr = 1
-            if "--threads" in cmd:
-                thr = int(cmd[cmd.index("--threads") + 1])
-            pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=extra_env)
-            if os.name == "nt":
-                _win_pin(pr, affinity_mask(thr, affinity), high)
-            out_s, err_s = pr.communicate()
-
-            class _R:  # giu cung giao dien voi subprocess.run
-                returncode = pr.returncode
-                stdout = out_s
-                stderr = err_s
-            res = _R
-            if res.returncode != 0:
-                print(f"[LOI] {' '.join(cmd)}\n{res.stderr}", file=sys.stderr)
-                continue
-            fh.write(res.stdout)
-            fh.flush()
+                   "--warmup", "0" if label == "accuracy" else str(warmup), "--header"]
+            thr = int(cmd[cmd.index("--threads") + 1]) if "--threads" in cmd else 1
+            try:
+                pr = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                      text=True, env=extra_env)
+                if os.name == "nt":
+                    _win_pin(pr, affinity_mask(thr, affinity), high)
+                out_s, err_s = pr.communicate()
+                if pr.returncode != 0:
+                    raise ValueError(f"exit={pr.returncode}: {err_s.strip()}")
+                rows = validate_output(out_s, exe_name, label, args, r)
+            except (OSError, ValueError, csv.Error, KeyError) as exc:
+                message = f"{' '.join(cmd)}: {exc}"
+                failures.append(message)
+                print(f"[LOI] {message}", file=sys.stderr)
+            else:
+                writer.writerows(rows)
+                rows_written += len(rows)
+                fh.flush()
             if cooldown > 0 and i < len(configs):
                 time.sleep(cooldown)
             if i % 20 == 0 or i == len(configs):
                 el = time.time() - t_start
                 print(f"  [{name}] {i}/{len(configs)} cau hinh, {el:.0f}s", flush=True)
+    print(f"[{name}] {len(configs) - len(failures)} dat, {len(failures)} loi; "
+          f"{rows_written} dong CSV")
+    if failures:
+        raise ValueError(f"{name}: {len(failures)}/{len(configs)} cau hinh loi\n" +
+                         "\n".join(failures))
+    return file_record(out_path, len(configs), rows_written)
 
 
 def main():
@@ -231,7 +241,13 @@ def main():
     ap.add_argument("--bind", default=None, help="dat OMP_PROC_BIND (vd close/spread), ghi vao env.json")
     args = ap.parse_args()
     p = dict(PRESETS[args.preset])
-    if args.reps:
+    if args.reps is not None and args.reps <= 0:
+        ap.error("--reps phai > 0")
+    if args.warmup < 0 or not (0 <= args.cooldown < float("inf")):
+        ap.error("--warmup va --cooldown phai >= 0 va huu han")
+    if args.preset == "k1" and args.only != "integrate":
+        ap.error("preset k1 yeu cau --only integrate")
+    if args.reps is not None:
         p["reps"] = args.reps
     tag = args.tag or args.preset
     results = ROOT / "results"
@@ -247,26 +263,22 @@ def main():
     info["affinity_policy"] = args.affinity
     info["high_priority"] = not args.no_high_priority
     info["shuffle_seed"] = args.shuffle
-    import json
-    (results / f"env_{tag}.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
     print("Moi truong:", info["cpu"], "|", info["compiler"], "|", info["flags"])
     if p["reps"] < 5 and args.preset == "full":
         print("CANH BAO: de bai yeu cau moi cau hinh chay it nhat 5 lan.")
 
-    if args.only in (None, "integrate"):
-        out = results / f"raw_integrate_{tag}.csv"
-        if out.exists():
-            out.unlink()
-        print("== integrate ->", out.name)
-        run_set("integrate", "integrate", integrate_configs(p), out, p["reps"], args.warmup, env, args.cooldown, args.shuffle,
-                args.affinity, not args.no_high_priority)
-    if args.only in (None, "dot"):
-        out = results / f"raw_dot_{tag}.csv"
-        if out.exists():
-            out.unlink()
-        print("== dot ->", out.name)
-        run_set("dot", "dot", dot_configs(p), out, p["reps"], args.warmup, env, args.cooldown, args.shuffle,
-                args.affinity, not args.no_high_priority)
+    try:
+        with campaign(results, tag, info) as (stage, manifest):
+            for kind, configs in (("integrate", integrate_configs), ("dot", dot_configs)):
+                if args.only not in (None, kind):
+                    continue
+                out = stage / f"raw_{kind}_{tag}.csv"
+                print(f"== {kind} -> {out.name}")
+                manifest[out.name] = run_set(kind, kind, configs(p), out, p["reps"],
+                                            args.warmup, env, args.cooldown, args.shuffle,
+                                            args.affinity, not args.no_high_priority)
+    except (OSError, ValueError) as exc:
+        sys.exit(f"Chien dich that bai: {exc}")
     print("Xong. Chay: python scripts/analyze.py --tag", tag)
 
 

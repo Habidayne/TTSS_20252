@@ -14,6 +14,8 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from analyze import summarize  # noqa: E402
 
+from experiment_io import verify_campaign
+
 ROOT = Path(__file__).resolve().parents[1]
 GPU2SEQ = {"simpson_cuda": "simpson_seq", "adapt_cuda": "adapt_seq"}
 
@@ -25,6 +27,10 @@ def main():
     ap.add_argument("--k1-tag", default="k1")
     a = ap.parse_args()
     res = ROOT / "results"
+    try:
+        verify_campaign(res, a.tag)
+    except (OSError, ValueError, KeyError) as exc:
+        raise SystemExit(f"Khong phan tich: {exc}") from None
     sys.stdout.reconfigure(encoding="utf-8")
     rows = []
 
