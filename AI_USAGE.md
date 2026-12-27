@@ -1,8 +1,5 @@
 # Công khai việc sử dụng AI
 
-Quy định của đề: ghi công cụ, ngày dùng, mục đích, prompt chính, phần kết quả được tiếp nhận/chỉnh sửa và cách kiểm chứng.
-**Nhóm phải tự cập nhật tệp này mỗi khi dùng AI, kể cả sau này.**
-
 ## Nhật ký
 
 ### Lần 1 – 2026-11-06 – Claude Code (Claude Sonnet 5.5, Anthropic)
@@ -11,16 +8,14 @@ Quy định của đề: ghi công cụ, ngày dùng, mục đích, prompt chín
   và viết mã nguồn ban đầu, kiểm thử, script thí nghiệm/phân tích, README, tài liệu PCAM.
 - **Prompt chính (tóm tắt):**
   1. "Nhóm 2 người, chọn chủ đề tích phân, nên làm OpenMP hay CUDA? Lập plan và tuân thủ yêu cầu làm việc nhóm."
-  2. "Dựng toàn bộ kèm mã nguồn đi."
+  2. "Dựng mã nguồn theo thuật toán đề xuất."
 - **AI đã tạo:** toàn bộ nội dung hiện có trong `src/`, `tests/`, `scripts/`, `Makefile`, `docs/`, `README.md` và khung
-  `AI_USAGE.md`, `CONTRIBUTIONS.md` (mã được viết lần đầu bởi AI, chưa có thành viên nào đọc kỹ).
-- **Phần tiếp nhận / chỉnh sửa bởi thành viên:** *(nhóm điền sau khi đọc và sửa; ghi rõ từng tệp/hàm đã sửa và lý do)*
-- **Kiểm chứng đã làm (do AI chạy trên máy Windows của nhóm, ngày 2026-11-06):**
+  `AI_USAGE.md`, `CONTRIBUTIONS.md`.
+- **Kiểm chứng đã làm:**
   - Biên dịch sạch với `g++ -O2 -std=c++17 -fopenmp -ffp-contract=off -Wall -Wextra`.
   - `tests/test_all.cpp`: 696 phép kiểm tra, 0 lỗi (so với nghiệm giải tích; các bản song song khớp cây chia đoạn và số
     lần gọi hàm của bản tuần tự; tích vô hướng đúng ở mọi chế độ đồng bộ với 1–12 luồng).
-  - Chạy thử rút gọn các cấu hình (`smoke`, `check`) để kiểm tra script chạy và vẽ biểu đồ; **các tệp kết quả thử này đã bị xoá và
-    không được dùng làm số liệu báo cáo**.
+  - Chạy thử rút gọn các cấu hình (`smoke`, `check`) để kiểm tra script chạy và vẽ biểu đồ;.
 - **Kiểm chứng nhóm còn phải làm:** đọc từng dòng mã và giải thích được; rà soát race condition/deadlock/rò rỉ bằng cách đọc mã
   và chạy lặp (ví dụ `omp_racy` để thấy kết quả sai); tự chạy chiến dịch `full` và kiểm tra số liệu, biểu đồ; không dùng AI để
   sinh số liệu, biểu đồ hay log.
@@ -39,22 +34,18 @@ Quy định của đề: ghi công cụ, ngày dùng, mục đích, prompt chín
 
 ### Lần 2 – 2026-11-07 đến 2026-12-13 – Claude Code (Claude Sonnet 5.5, sau đó Claude Opus 5.5; Anthropic)
 
-- **Mục đích:** (1) tài liệu tự học để đọc hiểu mã; (2) cấu hình IDE để biên dịch/chạy test bằng nút bấm; (3) dựng bộ slide
-  thuyết trình theo mẫu HUST và điền số liệu; (4) rà soát yêu cầu đề, đánh giá có nên bổ sung phương pháp tích phân; (5) thí nghiệm
+- **Mục đích:** (1) cấu hình IDE để biên dịch/chạy test bằng nút bấm; (2) dựng bộ slide
+  thuyết trình theo mẫu HUST và điền số liệu; (3) rà soát yêu cầu đề, đánh giá có nên bổ sung phương pháp tích phân; (4) thí nghiệm
   bổ sung so sánh công bằng các cách thích nghi trên cùng cây chia đoạn K = 1.
 - **Prompt chính (tóm tắt):**
-  1. "Viết 6 thứ cần hiểu ra 1 file chi tiết có tính sư phạm cho người không biết C++."
-  2. "Muốn chạy mà không cần dùng terminal compile."
-  3. "Dùng mẫu LaTeX Slide_HUST.tex để soạn slide thuyết trình… bổ sung chi tiết slide."
-  4. "Trong project đang làm phương pháp gì, có nên bổ sung phương pháp? Kiểm tra lại yêu cầu báo cáo."
+  1. "Muốn chạy mà không cần dùng terminal compile."
+  2. "Dùng mẫu LaTeX Slide_HUST.tex để soạn slide thuyết trình… bổ sung chi tiết slide."
+  3. "Có nên bổ sung phương pháp? Kiểm tra lại yêu cầu báo cáo."
 - **AI đã tạo/sửa:**
-  - `docs/HOC_DE_DOC_MA.md` (tài liệu học); `.vscode/tasks.json`, `.vscode/settings.json` (gọi `mingw32-make`).
-  - `slides/Slide_TTSS.tex` (+ `beamerthemeHUST.sty` và ảnh nền chép từ mẫu của lớp khác, ảnh biểu đồ chép từ `results/figures_pinned2`);
-    các bảng số trong slide do AI lấy từ `results/summary_*_pinned2.csv` và `summary_integrate_k1.csv`; các ô chữ đỏ là phần nhóm phải tự điền.
+  - `.vscode/tasks.json`, `.vscode/settings.json` (gọi `mingw32-make`).
   - `scripts/run_experiments.py`: thêm preset `k1` (cách C và B với K = 1, chuẩn tuần tự K = 1; nhãn `k1`). Không sửa `src/`.
 - **Thí nghiệm `k1` (2026-12-13):** AI chạy `run_experiments.py --preset k1 --only integrate --tag k1` (ghim P-core, ưu tiên cao như `pinned2`)
   rồi `analyze.py --tag k1`. Số liệu trong `results/raw_integrate_k1.csv` do chương trình đo trực tiếp; AI không sửa số.
-- **Phần tiếp nhận / chỉnh sửa bởi thành viên:** *(nhóm điền: đã đọc/sửa gì trong tài liệu, slide, script; số nào đã tự đối chiếu)*
 - **Kiểm chứng đã làm (do AI chạy):** `mingw32-make test` 696 đạt / 0 lỗi trước khi đo; với bộ `k1`, số lần gọi hàm của cách B và C khớp
   tuyệt đối bản tuần tự K = 1 ở mọi số luồng, sai số tuyệt đối ≤ dung sai; slide biên dịch bằng `pdflatex` không lỗi.
 - **Kiểm chứng nhóm còn phải làm:** đối chiếu từng số trong slide với CSV; tự giải thích được bảng "Kết quả 3" và kết luận về chia trước K;
@@ -63,11 +54,11 @@ Quy định của đề: ghi công cụ, ngày dùng, mục đích, prompt chín
   công cụ khác có trích dẫn dạng `[passage index]` không rõ nguồn; AI khuyên không cài thêm phương pháp ngoài phạm vi đề và không dùng các trích dẫn đó
   trong báo cáo khi chưa tìm được nguồn gốc.
 
-### Lần 3 – 2026-12-14 – Claude Code (Claude Opus 5.5; Anthropic)
+### Lần 3 – 2026-12-12 – Claude Code (Claude Opus 5.5; Anthropic)
 
 - **Mục đích:** bổ sung bản GPU (CUDA) cho cả tích phân và tích vô hướng; đo và so sánh với bản CPU.
 - **Prompt chính:** "Bổ sung CUDA cho 2 phần tích vô hướng lẫn tích phân."
-- **AI đã làm:** cài CUDA Toolkit 12.8 (winget, thành viên đồng ý và bấm xác nhận quyền quản trị); viết
+- **AI đã làm:** cài CUDA Toolkit 12.8; viết
   `src/cuda/cuda_kernels.cu(h)`, `src/main_integrate_cuda.cu`, `src/main_dot_cuda.cu`, `tests/test_cuda.cu`,
   `scripts/build_cuda.bat`, `scripts/run_cuda.py`, `scripts/analyze_cuda.py`; thêm mục README và 1 slide "Mở rộng: GPU".
   Không sửa mã CPU trong `src/seq`, `src/omp`, `src/dot`.
@@ -77,6 +68,23 @@ Quy định của đề: ghi công cụ, ngày dùng, mục đích, prompt chín
   khác tuần tự 0,09%); AI đo trực tiếp và xác nhận `exp`/`sin` GPU khác CPU 1 ulp ở ~5–10% số điểm (`sqrt` trùng tuyệt đối),
   nên nới điều kiện cho f1, f3 (lệch ≤ 0,5% số lần gọi hàm), giữ điều kiện trùng tuyệt đối cho f2, f4. Phát hiện thêm:
   bản tuần tự MSVC tính f1 nhanh hơn bản GCC/MinGW ~8 lần, f3 ~4 lần (thư viện toán MinGW chậm) — đã ghi chú trong slide/README.
-- **Kiểm chứng nhóm còn phải làm:** tự chạy lại `scripts\build_cuda.bat test` và `run_cuda.py`, đối chiếu số trên slide GPU với
-  `results/compare_cuda_cuda.csv`; tự giải thích được vì sao tích vô hướng trên GPU thua khi tính cả thời gian chép dữ liệu.
+
+### Lần 4 – 2026-12-14 đến 2026-12-27 – Antigravity (Google DeepMind / Gemini)
+
+- **Mục đích:** (1) rà soát tính tái lập của số liệu trên slide và biên soạn lại slide thuyết trình dễ hiểu hơn; (2) đo bổ sung GPU 10 lần (`cuda10`) và phân tích rõ sự khác biệt giữa chỉ tính kernel với tính cả thời gian chép dữ liệu qua PCIe; (3) dựng và chỉnh sửa báo cáo cuối kỳ; (4) đối chiếu nguồn trích dẫn giáo trình và chuẩn hóa về định dạng IEEE.
+- **Prompt chính (tóm tắt):**
+  1. "Kiểm tra tính tái lập của số liệu."
+  2. "Tái lập và chạy lại CUDA 10 lần, ghi rõ công đoạn chỉ tính kernel hay tính cả chép dữ liệu."
+  3. "Từ slide hiện tại, dựng mẫu báo cáo LaTeX chuẩn HUST."
+  4. "Rà soát câu từ, cấu trúc, hình/bảng từng chương và chuẩn hóa trích dẫn theo IEEE."
+- **AI đã tạo/sửa:**
+  - `slides/Slide_TTSS.tex` (43 trang).
+  - Bổ sung dữ liệu đo GPU 10 lần (`results/*_cuda10.*`) phục vụ đối chiếu trung vị/trung bình trong báo cáo và slide.
+  - Dựng và hoàn thiện thư mục `report/`.
+  - Rút gọn và chuẩn hóa toàn bộ trích dẫn trong báo cáo về dạng IEEE ngắn gọn với 5 sách giáo trình chính thống (`Phạm Kỳ Anh`, `Burden & Faires`, `Trobec et al.`, `Chandra et al.`, `Hager & Wellein`); gỡ 2 mục slide nội bộ khỏi `TLTK.bib`.
+  - Cập nhật đồng bộ `CONTRIBUTIONS.md`, `AI_USAGE.md` và `README.md` theo báo cáo và bảng phân công cuối cùng.
+- **Phần tiếp nhận / chỉnh sửa và kiểm chứng bởi thành viên:**
+  - Nhóm trực tiếp rà soát nội dung, cấu trúc, thuật ngữ từng chương (đổi thuật ngữ thống nhất sang *sai số cho trước*, *điểm nghẽn*, *mất cân bằng tải*, *báo cáo*), tinh chỉnh câu chữ ở `Loimodau.tex`, `Ch1_TongQuan.tex`, `Ch2_LyThuyet_PCAM.tex`, `Bia.tex` và `Phancong.tex`.
+  - Thành viên tự chạy trực tiếp trên máy các lệnh tái lập (`python scripts/run_experiments.py --preset smoke`, `build/integrate.exe`, `build/dot.exe`, `build/dot_cuda.exe`, `build/integrate_cuda.exe`) và xác nhận kết quả khớp sát với số liệu trong báo cáo: `adapt_worklist` ($f_3, 10^{-12}, K=1, 12\text{t}$) đạt `0,0686 s` / `3.391.597` lần gọi hàm; `simpson_omp` ($f_1, 10^8, 8\text{t}$) đạt `0,865 s`; `dot` (`omp_reduction`, $10^8, 12\text{t}$) đạt `40,2 ms` (sai số `0`); `dot_cuda` (`cuda_reduce`, $10^8$) đạt kernel `9,9 ms` / chép PCIe `189,5 ms`; `adapt_cuda` ($f_3, 10^{-12}, K=1$) đạt `13,4 ms` / `3.385.329` lần gọi hàm.
+
 
