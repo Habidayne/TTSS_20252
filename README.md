@@ -1,12 +1,14 @@
-# Tích phân thích nghi 1D song song với OpenMP (Chủ đề 2 – MI4364)
+# Tích phân thích nghi 1D song song với OpenMP & CUDA (Chủ đề 2 – MI4364)
 
-Đồ án môn Tính toán song song (nhóm 28). Gồm:
+Báo cáo học phần **Tính toán song song (MI4364)** — **Nhóm 28**, Lớp `174400`, Khoa Toán - Tin, Đại học Bách khoa Hà Nội.
 
-- **Bài riêng (Chủ đề 2):** tích phân bằng hình thang / Simpson trên miền một chiều, có chia nhỏ thích nghi
+Gồm:
+
+- **Bài riêng (A2 — Chủ đề 2):** tích phân bằng hình thang / Simpson trên miền một chiều, có chia nhỏ thích nghi
   theo sai số cục bộ; so sánh phân hoạch đều và thích nghi; 4 hàm thử với đặc tính khác nhau.
-- **Bài chung (A1):** tích vô hướng hai vector, so sánh các cách cập nhật biến tổng.
+- **Bài chung (A1):** tích vô hướng hai vector, so sánh các cơ chế đồng bộ hóa biến tổng.
 
-Thiết kế theo quy trình PCAM (xem báo cáo).
+Chi tiết phân công thành viên xem [CONTRIBUTIONS.md](CONTRIBUTIONS.md); công khai sử dụng AI xem [AI_USAGE.md](AI_USAGE.md); thiết kế theo quy trình PCAM xem báo cáo.
 
 ## Yêu cầu
 
@@ -27,9 +29,10 @@ chia trước, worklist, task) cho **cùng cây chia đoạn và cùng số lầ
 ## Chạy thí nghiệm
 
 ```bash
-python scripts/run_experiments.py --preset smoke   # kiểm tra nhanh (vài giây), KHÔNG dùng để báo cáo
-python scripts/run_experiments.py --preset full    # chiến dịch đầy đủ (ước lượng 20-40 phút)
-python scripts/analyze.py --tag full               # tạo bảng tổng hợp và biểu đồ
+python scripts/run_experiments.py --preset smoke     # kiểm tra nhanh (vài giây), KHÔNG dùng cho báo cáo
+python scripts/run_experiments.py --preset pinned2   # bộ số liệu CPU chính thức (ghim P-core, ~20-40 phút)
+python scripts/analyze.py --tag pinned2              # tạo bảng tổng hợp và biểu đồ
+python scripts/make_slide_figs.py                    # xuất biểu đồ dùng trong slide và báo cáo
 ```
 
 Kết quả nằm trong `results/`:
@@ -41,10 +44,10 @@ Kết quả nằm trong `results/`:
 | `summary_*_<tag>.csv` | median, min, max, Q1, Q3, IQR, độ lệch chuẩn, speedup, efficiency |
 | `figures_<tag>/*.png` | biểu đồ (speedup, efficiency, mất cân bằng tải, nghiên cứu K/cutoff, sai số theo chi phí) |
 
-Cấu hình `full`: 4 hàm × 3 quy mô chia đều (N = 10⁶, 10⁷, 10⁸) và 3 dung sai (10⁻⁶, 10⁻⁹, 10⁻¹²), số luồng
+Cấu hình `pinned2` (kế thừa bộ tham số `full`, có ghim luồng ≤ 8 vào P-core CPU 0–7 và nâng độ ưu tiên): 4 hàm × 3 quy mô chia đều (N = 10⁶, 10⁷, 10⁸) và 3 mức sai số cho trước (10⁻⁶, 10⁻⁹, 10⁻¹²), số luồng
 1, 2, 4, 6, 8, 12, **mỗi cấu hình chạy 5 lần** (sau 1 lần chạy khởi động không tính), cùng các nghiên cứu về lịch
 (`schedule`), độ mịn phân hoạch trước `K`, ngưỡng `cutoff` của task, và sai số theo số lần gọi hàm. Bài chung chạy
-ở 3 kích thước 10⁶, 10⁷, 10⁸ phần tử.
+ở 3 kích thước 10⁶, 10⁷, 10⁸ phần tử. Bộ `full` không ghim cũ được giữ lại để đối chiếu nhiễu CPU lai nhưng **không** dùng làm số liệu chính thức trong báo cáo.
 
 Khuyến nghị khi đo trên laptop: cắm sạc, chế độ hiệu năng cao, đóng ứng dụng nền, không dùng máy lúc đang chạy;
 CPU i5-12450H có lõi P và lõi E không đồng nhất nên cần nêu rõ khi phân tích kết quả từ 8 luồng trở lên.
@@ -68,9 +71,9 @@ hoạ, không dùng đo hiệu năng).
 Cần CUDA Toolkit 12.x và Visual Studio Build Tools 2022 (C++ x64); đã thử với CUDA 12.8, RTX 4050 Laptop (sm_89).
 
 ```bat
-scripts\build_cuda.bat test                 :: biên dịch + kiểm thử GPU (189 phép kiểm tra)
-python scripts/run_cuda.py --tag cuda       :: đo (~30 giây), ghi results/raw_*_cuda.csv
-python scripts/analyze_cuda.py --tag cuda   :: tổng hợp, so với tuần tự (MSVC) và OpenMP (pinned2, k1)
+scripts\build_cuda.bat test                    :: biên dịch + kiểm thử GPU (189 phép kiểm tra)
+python scripts/run_cuda.py --reps 10 --tag cuda10   :: đo 10 lần mỗi cấu hình, ghi results/raw_*_cuda10.csv
+python scripts/analyze_cuda.py --tag cuda10         :: tổng hợp, so với tuần tự (MSVC) và OpenMP (pinned2, k1)
 ```
 
 - `build/integrate_cuda.exe --method simpson_cuda|adapt_cuda|simpson_seq|adapt_seq ... [--block B]`:
@@ -81,6 +84,7 @@ python scripts/analyze_cuda.py --tag cuda   :: tổng hợp, so với tuần t�
 - Lưu ý khi so sánh: `exp`/`sin` của MinGW chậm hơn MSVC 4–8 lần, nên với f1, f3 so GPU với bản tuần tự
   MSVC đo cùng lần (`t_seq_msvc` trong `results/compare_cuda_cuda.csv`). `exp`/`sin` trên GPU khác CPU 1 ulp
   ở một phần nhỏ số điểm, nên cây chia đoạn của f1, f3 có thể lệch rất ít (≤ 0,1% số lần gọi hàm); f2, f4 trùng tuyệt đối.
+
 
 ## Cấu trúc
 
@@ -116,9 +120,3 @@ Speedup = (thời gian median của bản tuần tự **cùng khối lượng vi
 
 Thời gian được tách thành `t_init` (cấp phát, tạo danh sách ban đầu) và `t_compute`; tích vô hướng tính
 `t_init` riêng (cấp phát, khởi tạo, first-touch) và `t_compute` là phần tính tổng.
-
-## Nguồn và giấy phép
-
-Không dùng mã ngoài. Công thức Simpson, Simpson thích nghi (ngoại suy Richardson `|S₂ − S₁| / 15`) và
-các toán tử OpenMP là kiến thức giáo trình; slide và tài liệu của môn học được dùng làm tham khảo.
-Công khai việc dùng AI: xem [AI_USAGE.md](AI_USAGE.md). Đóng góp từng thành viên: [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
