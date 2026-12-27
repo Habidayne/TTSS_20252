@@ -32,7 +32,6 @@ chia trước, worklist, task) cho **cùng cây chia đoạn và cùng số lầ
 python scripts/run_experiments.py --preset smoke     # kiểm tra nhanh (vài giây), KHÔNG dùng cho báo cáo
 python scripts/run_experiments.py --preset pinned2   # bộ số liệu CPU chính thức (ghim P-core, ~20-40 phút)
 python scripts/analyze.py --tag pinned2              # tạo bảng tổng hợp và biểu đồ
-python scripts/make_slide_figs.py                    # xuất biểu đồ dùng trong slide và báo cáo
 ```
 
 Kết quả nằm trong `results/`:
