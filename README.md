@@ -6,8 +6,7 @@
   theo sai số cục bộ; so sánh phân hoạch đều và thích nghi; 4 hàm thử với đặc tính khác nhau.
 - **Bài chung (A1):** tích vô hướng hai vector, so sánh các cách cập nhật biến tổng.
 
-Thiết kế theo quy trình PCAM (xem [docs/PCAM.md](docs/PCAM.md)). Chi tiết việc còn lại của nhóm:
-[docs/TODO_nhom.md](docs/TODO_nhom.md).
+Thiết kế theo quy trình PCAM (xem báo cáo).
 
 ## Yêu cầu
 
@@ -94,8 +93,7 @@ src/cuda/     bản GPU (CUDA): Simpson đều, Simpson thích nghi theo mức, 
 src/main_*.cpp, src/main_*_cuda.cu  chương trình đo, in CSV
 tests/        kiểm thử tự động
 scripts/      env_info.py, run_experiments.py, analyze.py, build_cuda.bat, run_cuda.py, analyze_cuda.py
-docs/         PCAM, việc còn lại của nhóm
-results/ report/ slides/ data/   kết quả đo, báo cáo, slide, dữ liệu mẫu (data/ chưa cần: dữ liệu sinh trong mã)
+results/ report/ data/   kết quả đo, báo cáo, dữ liệu mẫu (data/ chưa cần: dữ liệu sinh trong mã)
 AI_USAGE.md  CONTRIBUTIONS.md
 ```
 
