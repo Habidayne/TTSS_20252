@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "../src/common/funcs.hpp"
+#include "../src/common/adaptive.hpp"
 #include "../src/dot/dot_kernels.hpp"
 #include "../src/omp/integrate_omp.hpp"
 #include "../src/seq/integrate_seq.hpp"
@@ -18,7 +19,60 @@ static int g_fail = 0, g_pass = 0;
         else { g_fail++; std::printf("FAIL: "); std::printf(__VA_ARGS__); std::printf("\n"); } \
     } while (0)
 
+static double cubic(double x) { return x * x * x; }
+static double sixth(double x) { return x * x * x * x * x * x; }
+
+static void test_adaptive_edges() {
+    // Simpson chinh xac voi da thuc bac 3; K=1 chi can 5 lan goi ham.
+    const Func c{"cubic", "x^3", cubic, 0.0, 1.0, 0.25};
+    for (int P : {1, 4}) {
+        const IntegralResult runs[] = {
+            adaptive_seq(c, 1e-12, 1, 40),
+            adaptive_presplit_omp(c, 1e-12, 1, P, Sched::Dynamic, 1, 40),
+            adaptive_task_omp(c, 1e-12, P, 0, 40),
+            adaptive_worklist_omp(c, 1e-12, 1, P, 40),
+            simpson_seq(c, 3),  // N le duoc lam chan thanh 4
+            simpson_omp(c, 3, P, Sched::Static, 0),
+        };
+        for (const auto& r : runs)
+            CHECK(std::fabs(r.value - c.exact) <= 1e-15 && r.evals == 5,
+                  "cubic P=%d value=%g evals=%lld", P, r.value, r.evals);
+    }
+
+    // maxdepth=0 bat buoc dung, KHONG dong nghia voi dat dung sai.
+    // Voi x^6, Richardson van co sai so; tang maxdepth de kiem tra hoi tu.
+    const Func f{"sixth", "x^6", sixth, 0.0, 1.0, 1.0 / 7.0};
+    const double tol = 1e-10;
+    const IntegralResult forced[] = {
+        adaptive_seq(f, tol, 1, 0),
+        adaptive_presplit_omp(f, tol, 1, 4, Sched::Static, 0, 0),
+        adaptive_task_omp(f, tol, 4, 12, 0),
+        adaptive_worklist_omp(f, tol, 1, 4, 0),
+    };
+    for (const auto& r : forced)
+        CHECK(std::isfinite(r.value) && r.evals == 5 && std::fabs(r.value - f.exact) > tol,
+              "forced stop: value=%g evals=%lld", r.value, r.evals);
+    const IntegralResult converged[] = {
+        adaptive_seq(f, tol, 1, 40),
+        adaptive_presplit_omp(f, tol, 1, 4, Sched::Dynamic, 1, 40),
+        adaptive_task_omp(f, tol, 4, 12, 40),
+        adaptive_worklist_omp(f, tol, 1, 4, 40),
+    };
+    for (const auto& r : converged)
+        CHECK(std::fabs(r.value - f.exact) <= tol && r.evals > 5 &&
+                  r.evals == converged[0].evals,
+              "converged: value=%g evals=%lld", r.value, r.evals);
+
+    // Hai so double lien tiep: diem giua khong nam trong noi khoang.
+    const double a = 1.0, b = std::nextafter(a, 2.0), m = 0.5 * (a + b);
+    CHECK(!(m > a && m < b) && accept_interval(1.0, tol, 0, 40, a, m, b),
+          "midpoint stagnation must stop");
+    CHECK(!accept_interval(1.0, tol, 0, 40, 0.0, 0.5, 1.0),
+          "ordinary interval must subdivide when error estimate exceeds tolerance");
+}
+
 int main() {
+    test_adaptive_edges();
     int cnt = 0;
     const Func* FS = all_funcs(cnt);
     const std::vector<int> TH = {1, 2, 3, 4, 7, 12};

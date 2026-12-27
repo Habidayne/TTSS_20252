@@ -1,8 +1,11 @@
 // Chuong trinh do tich phan. Moi lan chay in ra mot dong CSV cho moi lan do (rep).
+#include <cerrno>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -22,30 +25,66 @@ static void usage() {
         "          [--reps R] [--warmup W] [--label L] [--header]\n");
 }
 
+// Chap nhan N dang khoa hoc (vi du 1e7), nhung khong cat phan thap phan
+// hoac ep kieu gia tri NaN/vo cuc. Gioi han N trong mien double bieu dien nguyen chinh xac.
+static double parse_number(const char* s, const char* name) {
+    char* end = nullptr;
+    errno = 0;
+    const double x = std::strtod(s, &end);
+    if (s == end || *end != '\0' || errno == ERANGE || !std::isfinite(x))
+        throw std::invalid_argument(name);
+    return x;
+}
+
+static int parse_int(const char* s, const char* name) {
+    char* end = nullptr;
+    errno = 0;
+    const long n = std::strtol(s, &end, 10);
+    if (s == end || *end != '\0' || errno == ERANGE || n < INT_MIN || n > INT_MAX)
+        throw std::invalid_argument(name);
+    return static_cast<int>(n);
+}
+
 int main(int argc, char** argv) {
     std::string method = "simpson_seq", func = "f1", label = "main", sched_s = "static";
     long long n = 1000000;
     double tol = 1e-9;
     int K = 1024, threads = 1, chunk = 0, cutoff = 12, maxdepth = 40, reps = 5, warmup = 1;
     bool header = false;
-    for (int i = 1; i < argc; i++) {
-        const char* k = argv[i];
-        auto val = [&](void) -> const char* { return (i + 1 < argc) ? argv[++i] : ""; };
-        if (!std::strcmp(k, "--method")) method = val();
-        else if (!std::strcmp(k, "--func")) func = val();
-        else if (!std::strcmp(k, "--n")) n = (long long)std::atof(val());
-        else if (!std::strcmp(k, "--tol")) tol = std::atof(val());
-        else if (!std::strcmp(k, "--k")) K = std::atoi(val());
-        else if (!std::strcmp(k, "--threads")) threads = std::atoi(val());
-        else if (!std::strcmp(k, "--sched")) sched_s = val();
-        else if (!std::strcmp(k, "--chunk")) chunk = std::atoi(val());
-        else if (!std::strcmp(k, "--cutoff")) cutoff = std::atoi(val());
-        else if (!std::strcmp(k, "--maxdepth")) maxdepth = std::atoi(val());
-        else if (!std::strcmp(k, "--reps")) reps = std::atoi(val());
-        else if (!std::strcmp(k, "--warmup")) warmup = std::atoi(val());
-        else if (!std::strcmp(k, "--label")) label = val();
-        else if (!std::strcmp(k, "--header")) header = true;
-        else { usage(); return 2; }
+    try {
+        for (int i = 1; i < argc; i++) {
+            const char* k = argv[i];
+            auto val = [&]() -> const char* {
+                if (i + 1 >= argc) throw std::invalid_argument(k);
+                return argv[++i];
+            };
+            if (!std::strcmp(k, "--method")) method = val();
+            else if (!std::strcmp(k, "--func")) func = val();
+            else if (!std::strcmp(k, "--n")) {
+                const double x = parse_number(val(), k);
+                if (x < 1.0 || x > 9007199254740991.0 || std::floor(x) != x)
+                    throw std::invalid_argument(k);
+                n = static_cast<long long>(x);
+            }
+            else if (!std::strcmp(k, "--tol")) tol = parse_number(val(), k);
+            else if (!std::strcmp(k, "--k")) K = parse_int(val(), k);
+            else if (!std::strcmp(k, "--threads")) threads = parse_int(val(), k);
+            else if (!std::strcmp(k, "--sched")) sched_s = val();
+            else if (!std::strcmp(k, "--chunk")) chunk = parse_int(val(), k);
+            else if (!std::strcmp(k, "--cutoff")) cutoff = parse_int(val(), k);
+            else if (!std::strcmp(k, "--maxdepth")) maxdepth = parse_int(val(), k);
+            else if (!std::strcmp(k, "--reps")) reps = parse_int(val(), k);
+            else if (!std::strcmp(k, "--warmup")) warmup = parse_int(val(), k);
+            else if (!std::strcmp(k, "--label")) label = val();
+            else if (!std::strcmp(k, "--header")) header = true;
+            else { usage(); return 2; }
+        }
+        if (tol <= 0.0 || K <= 0 || threads <= 0 || chunk < 0 || cutoff < 0 ||
+            maxdepth < 0 || reps <= 0 || warmup < 0)
+            throw std::invalid_argument("yeu cau tol, K, threads, reps > 0; chunk, cutoff, maxdepth, warmup >= 0");
+    } catch (const std::invalid_argument& e) {
+        std::fprintf(stderr, "Tham so khong hop le: %s\n", e.what());
+        return 2;
     }
     Sched sc;
     if (!parse_sched(sched_s.c_str(), sc)) { usage(); return 2; }
