@@ -8,31 +8,48 @@ Gồm:
   theo sai số cục bộ; so sánh phân hoạch đều và thích nghi; 4 hàm thử với đặc tính khác nhau.
 - **Bài chung (A1):** tích vô hướng hai vector, so sánh các cơ chế đồng bộ hóa biến tổng.
 
-Chi tiết phân công thành viên xem [CONTRIBUTIONS.md](CONTRIBUTIONS.md); công khai sử dụng AI xem [AI_USAGE.md](AI_USAGE.md); thiết kế theo quy trình PCAM xem báo cáo.
+Chi tiết phân công thành viên xem [CONTRIBUTIONS.md](CONTRIBUTIONS.md); công khai sử dụng AI xem [AI_USAGE.md](AI_USAGE.md); thiết kế theo quy trình PCAM xem báo cáo nộp riêng. Repository công khai chỉ gồm mã nguồn, kiểm thử, script và kết quả thực nghiệm; báo cáo LaTeX, slide và tài liệu nội bộ không được lưu trong nhánh `main`.
 
 ## Yêu cầu
 
 - Trình biên dịch C++17 có OpenMP (đã thử với MinGW-w64 GCC 13.2 trên Windows; GCC trên Linux/WSL cũng được).
 - `make` (Windows: `mingw32-make`), Python 3 với `numpy`, `pandas`, `matplotlib`.
+  Cài thư viện Python bằng `python -m pip install numpy pandas matplotlib`. Trên Linux có thể dùng
+  `python3` và `python3 -m pip` nếu hệ thống không có lệnh `python`.
 
 ## Build và kiểm thử
 
 ```bash
-mingw32-make          # hoặc: make       -> build/integrate, build/dot, build/test_all
-mingw32-make test     # chạy bộ kiểm thử (khoảng 25-30 giây)
+mingw32-make          # Windows: build/integrate.exe, dot.exe, test_all.exe
+mingw32-make test     # Windows: chạy bộ kiểm thử CPU
+# Trên Linux/WSL: make && make test
+python -m unittest discover -s tests -p "test_*.py"
 ```
 
-Bộ kiểm thử (`tests/test_all.cpp`) kiểm tra: kết quả so với nghiệm giải tích; mọi bản song song (chia đều,
-chia trước, worklist, task) cho **cùng cây chia đoạn và cùng số lần gọi hàm** với bản tuần tự; tích vô hướng
-đúng ở mọi chế độ đồng bộ; với 1, 2, 3, 4, 7, 12 luồng.
+Bộ kiểm thử (`tests/test_all.cpp`) kiểm tra: kết quả so với nghiệm giải tích; các bản chia đều khớp kết quả tuần tự trong dung sai; các bản thích nghi (chia trước, worklist, task)
+khớp giá trị và số lần gọi hàm với bản tuần tự có cùng phân hoạch ban đầu; tích vô hướng đúng ở
+các chế độ đồng bộ (không tính bản `omp_racy` cố ý sai); với 1, 2, 3, 4, 7, 12 luồng.
+Số lần gọi hàm bằng nhau không phải phép kiểm tra trực tiếp toàn bộ cấu trúc cây.
+Bản mở rộng kiểm tra thêm các trường hợp biên và tham số CLI tích phân CPU. GitHub Actions
+chạy build, test và smoke test CPU; không chạy CUDA hoặc sử dụng thời gian trên CI làm số liệu báo cáo.
 
 ## Chạy thí nghiệm
 
 ```bash
-python scripts/run_experiments.py --preset smoke     # kiểm tra nhanh (vài giây), KHÔNG dùng cho báo cáo
-python scripts/run_experiments.py --preset pinned2   # bộ số liệu CPU chính thức (ghim P-core, ~20-40 phút)
-python scripts/analyze.py --tag pinned2              # tạo bảng tổng hợp và biểu đồ
+python scripts/run_experiments.py --preset smoke --tag smoke_review  # không dùng cho báo cáo
+python scripts/analyze.py --tag smoke_review
+python scripts/run_experiments.py --preset full --tag pinned2_recheck  # chạy lại CPU
+python scripts/analyze.py --tag pinned2_recheck
+python scripts/run_experiments.py --preset k1 --only integrate --tag k1_recheck
+python scripts/analyze.py --tag k1_recheck
 ```
+
+`pinned2` là **tag dữ liệu đã lưu**, không phải preset. Dùng tag mới cho mỗi lần đo; script từ chối
+chạy nếu tag đã tồn tại để tránh ghi đè dữ liệu và biểu đồ. Nếu một cấu hình lỗi hoặc CSV thiếu dòng,
+chiến dịch trả mã lỗi khác 0, ghi `results/run_failed_<tag>.log` và không công bố bộ CSV chưa hoàn tất.
+Bộ mới có manifest kiểm tra trong tệp môi trường; các bộ cũ vẫn phân tích được nhưng chưa có manifest.
+
+Xem [checklist tái lập](docs/REPRODUCIBILITY.md) để biết cách kiểm chứng số liệu và môi trường.
 
 Kết quả nằm trong `results/`:
 
@@ -43,14 +60,16 @@ Kết quả nằm trong `results/`:
 | `summary_*_<tag>.csv` | median, min, max, Q1, Q3, IQR, độ lệch chuẩn, speedup, efficiency |
 | `figures_<tag>/*.png` | biểu đồ (speedup, efficiency, mất cân bằng tải, nghiên cứu K/cutoff, sai số theo chi phí) |
 
-Cấu hình `pinned2` (kế thừa bộ tham số `full`, có ghim luồng ≤ 8 vào P-core CPU 0–7 và nâng độ ưu tiên): 4 hàm × 3 quy mô chia đều (N = 10⁶, 10⁷, 10⁸) và 3 mức sai số cho trước (10⁻⁶, 10⁻⁹, 10⁻¹²), số luồng
+Bộ `pinned2` được đo với preset `full` trên Windows (ghim luồng ≤ 8 vào P-core CPU logic 0–7 và nâng độ ưu tiên): 4 hàm × 3 quy mô chia đều (N = 10⁶, 10⁷, 10⁸) và 3 mức sai số cho trước (10⁻⁶, 10⁻⁹, 10⁻¹²), số luồng
 1, 2, 4, 6, 8, 12, **mỗi cấu hình chạy 5 lần** (sau 1 lần chạy khởi động không tính), cùng các nghiên cứu về lịch
 (`schedule`), độ mịn phân hoạch trước `K`, ngưỡng `cutoff` của task, và sai số theo số lần gọi hàm. Bài chung chạy
 ở 3 kích thước 10⁶, 10⁷, 10⁸ phần tử. Bộ `full` không ghim cũ được giữ lại để đối chiếu nhiễu CPU lai nhưng **không** dùng làm số liệu chính thức trong báo cáo.
 
 Khuyến nghị khi đo trên laptop: cắm sạc, chế độ hiệu năng cao, đóng ứng dụng nền, không dùng máy lúc đang chạy;
 CPU i5-12450H có lõi P và lõi E không đồng nhất nên cần nêu rõ khi phân tích kết quả từ 8 luồng trở lên.
-Có thể thử `--bind close` (đặt `OMP_PROC_BIND`) và ghi rõ trong báo cáo.
+Ghim P-core mặc định chỉ áp dụng trên Windows và giả định đúng sơ đồ CPU của máy nhóm; trên máy khác
+nên dùng `--affinity none --no-high-priority` nếu chưa xác minh ánh xạ CPU. Có thể thử `--bind close` (đặt
+`OMP_PROC_BIND`) và ghi rõ trong báo cáo.
 
 ### Chạy từng chương trình
 
@@ -68,11 +87,12 @@ hoạ, không dùng đo hiệu năng).
 ## Bản GPU (CUDA, tùy chọn)
 
 Cần CUDA Toolkit 12.x và Visual Studio Build Tools 2022 (C++ x64); đã thử với CUDA 12.8, RTX 4050 Laptop (sm_89).
+Dữ liệu GPU chính thức đã lưu có tag `cuda10`; lệnh dưới đây đo lại bằng tag khác.
 
 ```bat
 scripts\build_cuda.bat test                    :: biên dịch + kiểm thử GPU (189 phép kiểm tra)
-python scripts/run_cuda.py --reps 10 --tag cuda10   :: đo 10 lần mỗi cấu hình, ghi results/raw_*_cuda10.csv
-python scripts/analyze_cuda.py --tag cuda10         :: tổng hợp, so với tuần tự (MSVC) và OpenMP (pinned2, k1)
+python scripts/run_cuda.py --reps 10 --tag cuda10_recheck
+python scripts/analyze_cuda.py --tag cuda10_recheck
 ```
 
 - `build/integrate_cuda.exe --method simpson_cuda|adapt_cuda|simpson_seq|adapt_seq ... [--block B]`:
@@ -81,7 +101,7 @@ python scripts/analyze_cuda.py --tag cuda10         :: tổng hợp, so với tu
 - `build/dot_cuda.exe --mode seq|cuda_reduce|cuda_block_atomic|cuda_atomic ...`: thêm cột `t_copy_s`
   (thời gian chép dữ liệu sang GPU), tách khỏi `t_compute_s` (kernel + đọc kết quả).
 - Lưu ý khi so sánh: `exp`/`sin` của MinGW chậm hơn MSVC 4–8 lần, nên với f1, f3 so GPU với bản tuần tự
-  MSVC đo cùng lần (`t_seq_msvc` trong `results/compare_cuda_cuda.csv`). `exp`/`sin` trên GPU khác CPU 1 ulp
+  MSVC đo cùng lần (`t_seq_msvc` trong `results/compare_cuda_cuda10.csv`). `exp`/`sin` trên GPU khác CPU 1 ulp
   ở một phần nhỏ số điểm, nên cây chia đoạn của f1, f3 có thể lệch rất ít (≤ 0,1% số lần gọi hàm); f2, f4 trùng tuyệt đối.
 
 
@@ -94,9 +114,11 @@ src/omp/      bản OpenMP: chia đều, thích nghi A (chia trước), B (task)
 src/dot/      bài chung: tích vô hướng
 src/cuda/     bản GPU (CUDA): Simpson đều, Simpson thích nghi theo mức, tích vô hướng
 src/main_*.cpp, src/main_*_cuda.cu  chương trình đo, in CSV
-tests/        kiểm thử tự động
-scripts/      env_info.py, run_experiments.py, analyze.py, build_cuda.bat, run_cuda.py, analyze_cuda.py
-results/ report/ data/   kết quả đo, báo cáo, dữ liệu mẫu (data/ chưa cần: dữ liệu sinh trong mã)
+tests/        kiểm thử tự động C++/Python
+.github/workflows/  CI CPU
+docs/         checklist tái lập
+scripts/      chạy đo, kiểm tra dữ liệu CSV, ghi môi trường và phân tích CPU/GPU
+results/      dữ liệu đo gốc, bảng tổng hợp, biểu đồ và thông tin môi trường
 AI_USAGE.md  CONTRIBUTIONS.md
 ```
 
@@ -111,9 +133,9 @@ AI_USAGE.md  CONTRIBUTIONS.md
 
 ## Cách đọc speedup
 
-Speedup = (thời gian median của bản tuần tự **cùng khối lượng việc**) / (median của bản song song):
+Speedup = (thời gian median của bản tuần tự có cùng thiết lập bài toán) / (median của bản song song):
 
-- chia đều: so với `simpson_seq` cùng N;
+- chia đều: so với bản tuần tự cùng công thức và N (Simpson với Simpson, hình thang với hình thang);
 - `adapt_presplit`, `adapt_worklist`: so với `adapt_seq` cùng `K` và `tol` (hai bên chia đoạn giống hệt nhau);
 - `adapt_task`: so với `adapt_seq` với `K = 1` (cây chia đoạn bắt đầu từ cả đoạn [a, b]).
 

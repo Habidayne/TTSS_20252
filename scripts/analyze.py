@@ -15,6 +15,8 @@ import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
+from experiment_io import verify_campaign
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -253,6 +255,10 @@ def main():
     ap.add_argument("--tag", default="smoke")
     args = ap.parse_args()
     res = ROOT / "results"
+    try:
+        verify_campaign(res, args.tag)
+    except (OSError, ValueError, KeyError) as exc:
+        raise SystemExit(f"Khong phan tich: {exc}") from None
     figdir = res / f"figures_{args.tag}"
     figdir.mkdir(exist_ok=True)
     pi = res / f"raw_integrate_{args.tag}.csv"

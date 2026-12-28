@@ -19,4 +19,4 @@
 | Mở rộng GPU (CUDA) | Bùi Trần Hà Bình | Thiết kế thuật toán song song trên GPU cho A1 và A2 |
 | Kiểm thử tự động (CPU & GPU) | Bùi Trần Hà Bình | `test_all.cpp` (696/696) và `test_cuda.cu` (189/189) |
 | Script thực nghiệm, vẽ biểu đồ & phân tích kết quả | Nguyễn Hải Đăng | Bộ script chạy đo (`pinned2`, `k1`, `cuda10`) và phân tích dữ liệu |
-| Báo cáo cuối kỳ & Slide thuyết trình | Cả hai thành viên | Hoàn thiện báo cáo LaTeX (`report/`) và slide thuyết trình (`slides/`) |
+| Báo cáo cuối kỳ & Slide thuyết trình | Cả hai thành viên | Hoàn thiện báo cáo LaTeX và slide thuyết trình (lưu/nộp riêng, không nằm trong nhánh `main`) |

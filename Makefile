@@ -11,6 +11,7 @@ else
 EXE :=
 endif
 
+SMOKE_TAG ?= smoke
 BUILD := build
 SRCS_LIB := src/seq/integrate_seq.cpp src/omp/integrate_omp.cpp src/dot/dot_kernels.cpp
 HDRS := $(wildcard src/*/*.hpp)
@@ -33,8 +34,8 @@ test: all
 	$(BUILD)/test_all$(EXE)
 
 smoke: all
-	python scripts/run_experiments.py --preset smoke
-	python scripts/analyze.py --tag smoke
+	python scripts/run_experiments.py --preset smoke --tag $(SMOKE_TAG)
+	python scripts/analyze.py --tag $(SMOKE_TAG)
 
 clean:
 	rm -rf $(BUILD)

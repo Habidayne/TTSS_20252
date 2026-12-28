@@ -9,7 +9,6 @@ Moi tien trinh duoc ghim vao P-core, uu tien cao (giong run_experiments.py). Chu
 (simpson_seq, adapt_seq, dot seq) duoc chay lai bang chinh ban bien dich MSVC trong cung lan do.
 """
 import argparse
-import json
 import os
 import subprocess
 import sys
@@ -19,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import env_info  # noqa: E402
 from run_experiments import run_set  # noqa: E402
+from experiment_io import campaign  # noqa: E402
 
 FUNCS = ["f1", "f2", "f3", "f4"]
 
@@ -66,23 +66,29 @@ def main():
     ap.add_argument("--block", type=int, default=256)
     ap.add_argument("--only", choices=["integrate", "dot"], default=None)
     args = ap.parse_args()
+    if args.reps <= 0:
+        ap.error("--reps phai > 0")
+    if not 32 <= args.block <= 1024 or args.block % 32:
+        ap.error("--block phai la boi cua 32, tu 32 den 1024")
     res = ROOT / "results"
     info = env_info.collect()
     info.update(gpu_info())
     info["reps"] = args.reps
     info["block"] = args.block
     info["nvcc_flags"] = "-O2 -std=c++17 -arch=sm_89 -fmad=false -Xcompiler /fp:precise (MSVC 14.44)"
-    (res / f"env_{args.tag}.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
     print("GPU:", info.get("gpu_query"), "|", info.get("nvcc"))
     env = os.environ.copy()
-    if args.only in (None, "integrate"):
-        out = res / f"raw_integrate_{args.tag}.csv"
-        out.unlink(missing_ok=True)
-        run_set("integrate_cuda", "integrate_cuda", integrate_configs(args.block), out, args.reps, 1, env)
-    if args.only in (None, "dot"):
-        out = res / f"raw_dot_{args.tag}.csv"
-        out.unlink(missing_ok=True)
-        run_set("dot_cuda", "dot_cuda", dot_configs(args.block), out, args.reps, 1, env)
+    try:
+        with campaign(res, args.tag, info) as (stage, manifest):
+            for kind, configs in (("integrate", integrate_configs), ("dot", dot_configs)):
+                if args.only not in (None, kind):
+                    continue
+                out = stage / f"raw_{kind}_{args.tag}.csv"
+                exe = kind + "_cuda"
+                manifest[out.name] = run_set(exe, exe, configs(args.block), out,
+                                            args.reps, 1, env)
+    except (OSError, ValueError) as exc:
+        sys.exit(f"Chien dich CUDA that bai: {exc}")
     print("Xong. Chay: python scripts/analyze_cuda.py --tag", args.tag)
 
 
